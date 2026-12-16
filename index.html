@@ -2182,6 +2182,91 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
   r.addEventListener('input',()=>{CAM[k]=+r.value;show();save()})}
  const rb=document.createElement('button');rb.className='btn';rb.style.width='100%';rb.textContent='Cámara como de serie';list.append(rb);
  rb.addEventListener('click',()=>{Object.assign(CAM,CAMDEF);save();for(const[k]of CS){$('c_'+k).value=CAM[k];$('c_'+k).dispatchEvent(new Event('input'))}})}
+
+// ===== COMPETICIONES EN EL SERVIDOR (solo en la web de pruebas, con cuenta) =====
+// Se guardan en el móvil con la misma forma que las de ejemplo, para que todas las pantallas sirvan igual.
+// Rivales reales: sin tiempos inventados (nivel 1, participación 0) hasta el paso de los tiempos.
+const SRVCK='rebufo.srv.comps';
+const srvOn=()=>!!(SRV&&SRV.user);
+const srvComps=()=>{if(!SRV||!store.get(ACCK))return[];try{return JSON.parse(store.get(SRVCK)||'[]')}catch(e){return[]}};
+let srvLast=0,srvBusy=null;
+function srvMap(c,mm){const me=SRV.user.id,mine=mm.find(x=>x.user_id===me),oth=mm.filter(x=>x.user_id!==me),O=f=>Object.fromEntries(oth.map(x=>[x.alias,f(x)]));
+ if(mine){const o=getMod(c.id);Object.assign(o,{alias:mine.alias,num:mine.num,col:mine.col1,col2:mine.col2});delete o.left;setMod(c.id,o)}
+ const x={id:c.id,srv:1,code:c.code,name:c.name,col:c.col,type:c.type,how:c.how,train:c.train,att:c.att,slen:c.slen,start:c.start_day,created:mine?mine.joined_day:c.start_day,
+  admins:mm.filter(q=>q.is_admin||q.admin).map(q=>mine&&q===mine?ME:q.alias),m:oth.map(q=>[q.alias,q.col1,1,0]),
+  nums:O(q=>q.num),cols:O(q=>[q.col1,q.col2]),uids:O(q=>q.user_id),jd:O(q=>q.joined_day)};
+ if(c.type==='rapido'){x.races=c.races;x.circ=c.circ}return x}
+async function srvSync(){if(!srvOn())return false;if(srvBusy)return srvBusy;
+ srvBusy=(async()=>{try{const r1=await SRV.sb.from('competitions').select('*').order('created_at');if(r1.error)throw r1.error;
+  const ids=r1.data.map(c=>c.id);let M=[];
+  if(ids.length){const r2=await SRV.sb.from('members').select('*').in('comp_id',ids);if(r2.error)throw r2.error;M=r2.data}
+  store.set(SRVCK,JSON.stringify(r1.data.map(c=>srvMap(c,M.filter(m=>m.comp_id===c.id)))));srvLast=Date.now();return true}finally{srvBusy=null}})();
+ return srvBusy}
+// vuelve a pedir la lista si hace rato (al ir a Competiciones o al volver a la app)
+function srvRefresh(force){if(!srvOn()||(!force&&Date.now()-srvLast<20e3))return;
+ srvSync().then(()=>{if(['inicio','comp','perfil'].includes(cur)&&!sub.alias&&!document.querySelector('#dlg'))rerender()}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)srvRefresh()});
+const srvMsg=e=>{const m=String((e&&e.message)||e||'');
+ if(/members_comp_id_num_key|dorsal/i.test(m))return'Ese número ya lo lleva otro';
+ if(/members_comp_id_col1_col2_key|colores/i.test(m))return'Esos colores ya los lleva otro';
+ if(/members_alias|nombre ya/i.test(m))return'Ese nombre ya lo lleva otro';
+ return typeof srvErr==='function'?srvErr(e):m};
+async function rpc(fn,args){const{data,error}=await SRV.sb.rpc(fn,args);if(error)throw error;return data}
+// primer número y colores libres (para entrar sin chocar; luego eliges en la ficha)
+function freeLook(taken){const p=profD(),nums=new Set(taken.map(q=>q.num)),pairs=new Set(taken.map(q=>q.col1+q.col2)),names=new Set(taken.map(q=>q.alias.toLowerCase()));
+ let n=p.num;for(let i=0;i<99&&nums.has(n);i++)n=n%99+1;
+ let a=p.col,b=p.col2;if(pairs.has(a+b)){outer:for(const x of [a].concat(PCOLS))for(const y of PCOLS)if(x!==y&&!pairs.has(x+y)){a=x;b=y;break outer}}
+ let nm=me().slice(0,16);for(let i=2;names.has(nm.toLowerCase());i++)nm=me().slice(0,13)+' '+i;
+ return{alias:nm,num:n,col1:a,col2:b}}
+function srvPreview(code){sub.jprev=null;sub.jbusy=true;rerender();
+ rpc('comp_preview',{p_code:code}).then(d=>{sub.jbusy=false;const c=d&&d[0];if(!c){toast('No existe ninguna competición con ese código');rerender();return}
+   const mine=srvComps().find(x=>x.id===c.id);if(mine){toast('Ya estás en «'+mine.name+'»');Object.assign(sub,{ctab:0,hs:null,race:null,mem:null});openFlow(mine);show('comp',mine.id);return}
+   const P=srvMap(c,c.members||[]);P.prev=c.members||[];P.joined=false;sub.jprev=P;rerender()})
+  .catch(e=>{sub.jbusy=false;toast(srvMsg(e),3500);rerender()})}
+const goComp=(id,alias)=>{const c=COMPS().find(x=>x.id===id);if(!c){show('inicio');return}Object.assign(sub,{ctab:0,hs:null,race:null,mem:null,conf:null});
+ openFlow(c);if(alias){sub.alias=true;aliasInit(c)}show('comp',id)};
+// acciones con servidor; devuelve true si la ha atendido
+function srvAct(a,v,b){if(!srvOn())return false;
+ const busy=()=>{if(b){b.disabled=true;b.dataset.t=b.textContent;b.textContent='…'}},free=()=>{if(b&&b.isConnected){b.disabled=false;b.textContent=b.dataset.t||b.textContent}};
+ if(a==='go'&&v==='inicio'){srvRefresh();return false}
+ if(a==='create'){const nm=($('ncName').value||'').trim();if(!nm){toast('Ponle un nombre');$('ncName').focus();return true}
+  const cols=['#ff7f11','#7a5cff','#0f9b8e','#2f6fe0','#d7172f'],ty=sub.ty||'temporada',L=freeLook([]),races=sub.races||5;busy();
+  rpc('create_competition',{p_name:nm.slice(0,22),p_col:cols[srvComps().length%cols.length],p_type:ty,p_how:sub.how||'puntos',
+    p_train:sub.tr!=null?sub.tr:(ty==='rapido'?2:3),p_att:sub.at||(ty==='rapido'?3:5),p_slen:sub.slen||14,
+    p_races:ty==='rapido'?races:null,p_circ:ty==='rapido'?pickCirc(String(Date.now()),races):null,p_alias:L.alias,p_num:L.num,p_col1:L.col1,p_col2:L.col2})
+   .then(c=>srvSync().then(()=>{toast('Competición creada. Su código: '+c.code,3500);sub.race=null;goComp(c.id,true)}))
+   .catch(e=>{free();toast(srvMsg(e),3500)});return true}
+ if(a==='jfind'){const code=($('jCode').value||'').trim().toUpperCase();sub.jcode=code;
+  if(code.replace(/[^A-Z0-9]/g,'').length<4){toast('El código tiene al menos 4 letras o números');return true}
+  srvPreview(code);return true}
+ if(a==='jgo'){const P=sub.jprev;if(!P||!P.prev)return true;const L=freeLook(P.prev);busy();
+  rpc('join_competition',{p_code:P.code,p_alias:L.alias,p_num:L.num,p_col1:L.col1,p_col2:L.col2})
+   .then(id=>srvSync().then(()=>{sub.jprev=null;toast('Te has unido a '+P.name);goComp(id,true)}))
+   .catch(e=>{free();toast(srvMsg(e),3500)});return true}
+ const c=COMPS().find(x=>x.id===(a==='invite'||a==='leavec'||a==='delc'?v:arg));if(!c||!c.srv)return false;
+ if(a==='invite'){const url=location.origin+location.pathname+'?codigo='+c.code,txt='Únete a «'+c.name+'» en Rebufo con el código '+c.code+': '+url;
+  if(navigator.share)navigator.share({title:'Rebufo',text:txt}).catch(()=>{});
+  else(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Invitación copiada: código '+c.code,3500),()=>toast('Código: '+c.code,5000));
+  return true}
+ if(a==='alsave'){keepAlias();const nm=(sub.anm||'').trim();if(!nm){toast('Escribe un nombre');return true}
+  const t=takenBy(c,sub.anum);if(t){toast('El '+pad2(sub.anum)+' ya lo lleva '+t);return true}
+  const ct=comboBy(c,sub.acol,sub.acol2);if(ct){toast('Esos colores ya los lleva '+ct);return true}
+  if(c.m.some(q=>q[0].toLowerCase()===nm.toLowerCase())){toast('Ese nombre ya lo lleva otro');return true}busy();
+  SRV.sb.from('members').update({alias:nm.slice(0,16),num:sub.anum,col1:sub.acol,col2:sub.acol2}).eq('comp_id',c.id).eq('user_id',SRV.user.id).then(r=>{
+   if(r.error)throw r.error;const o=getMod(c.id);Object.assign(o,{alias:nm.slice(0,16),num:sub.anum,col:sub.acol,col2:sub.acol2});setMod(c.id,o);
+   sub.alias=false;toast('Guardado: '+o.alias+', número '+pad2(o.num));rerender();srvRefresh(true)})
+   .catch(e=>{free();toast(srvMsg(e),3500);srvRefresh(true)});return true}
+ if(a==='mkadm'||a==='rmadm'){const u=c.uids[v];if(!u)return true;
+  rpc('set_admin',{p_comp:c.id,p_user:u,p_on:a==='mkadm'}).then(()=>srvSync()).then(()=>{toast(a==='mkadm'?'Ahora es admin':'Ya no es admin');sub.conf=null;rerender()}).catch(e=>toast(srvMsg(e),3500));return true}
+ if(a==='kick'){const u=c.uids[v];if(!u)return true;
+  ask('¿Eliminar a '+esc(v)+'?','Dejará de estar en «'+esc(c.name)+'» y saldrá de la clasificación. Podrá volver con el código.','Eliminar',()=>
+   rpc('kick_member',{p_comp:c.id,p_user:u}).then(()=>srvSync()).then(()=>{sub.mem=null;toast('Eliminado de la competición');rerender()}).catch(e=>toast(srvMsg(e),3500)));return true}
+ if(a==='leavec'){ask('¿Salir de «'+esc(c.name)+'»?','Dejarás de aparecer en su clasificación. Para volver, necesitarás otra vez el código.','Salir',()=>
+   rpc('leave_competition',{p_comp:c.id}).then(()=>srvSync()).then(()=>{sub.rules=false;toast('Has salido de '+c.name);show('inicio',undefined,'l')}).catch(e=>toast(srvMsg(e),3500)));return true}
+ if(a==='delc'){ask('¿Borrar «'+esc(c.name)+'»?','Se borrará para todos sus miembros. No se puede deshacer.','Borrar para todos',()=>
+   rpc('delete_competition',{p_comp:c.id}).then(()=>srvSync()).then(()=>{sub.rules=false;toast('Competición borrada');show('inicio',undefined,'l')}).catch(e=>toast(srvMsg(e),3500)));return true}
+ return false}
+
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
 // tiempos salen de una fórmula fija por día. Lo tuyo sí es real: tus intentos y tiempos se
@@ -2248,7 +2333,7 @@ const myComps=()=>{try{return JSON.parse(store.get(COMPK)||'[]')}catch(e){return
 const MODK='rebufo.v4.cmod.';
 const getMod=id=>{try{return JSON.parse(store.get(MODK+id)||'{}')||{}}catch(e){return{}}};
 const setMod=(id,o)=>store.set(MODK+id,JSON.stringify(o));
-const COMPS=()=>DEMO.concat(myComps()).map(c=>{const o=getMod(c.id);if(o.left)return null;const rm=o.rm||[];
+const COMPS=()=>(typeof srvComps==='function'?srvComps():[]).concat(DEMO,myComps()).map(c=>{if(c.srv)return c;const o=getMod(c.id);if(o.left)return null;const rm=o.rm||[];
  return Object.assign({},c,{m:c.m.filter(q=>!rm.includes(q[0])),admins:o.admins||c.admins||[ME]})}).filter(Boolean);
 const isAdm=(c,k)=>c.admins.includes(k);
 // ----- PERFIL: nombre general, colores de tus coches, casco del piloto y número -----
@@ -2266,9 +2351,9 @@ const myCol=()=>dotCol(profD().col);
 // en cada competición puedes llevar otro nombre y tu dorsal (se guarda con los cambios locales de la competición)
 const myName=c=>(c&&getMod(c.id).alias)||me();
 const myNum=c=>{const o=c?getMod(c.id):{};return o.num!=null?o.num:profD().num};
-const rivNum=(c,k)=>1+Math.floor(hr('dorsal',c.id,k)*99);
+const rivNum=(c,k)=>c.nums&&c.nums[k]!=null?c.nums[k]:1+Math.floor(hr('dorsal',c.id,k)*99);
 // cada rival lleva su color de la lista y un segundo color; ninguna pareja se repite dentro de la competición
-function rivCols(c){const used=new Set(),out={};for(const q of c.m){const a=PCOLS.includes(q[1])?q[1]:PCOLS[0];let i=Math.floor(hr('col2',c.id,q[0])*8),b;
+function rivCols(c){if(c.cols)return c.cols;const used=new Set(),out={};for(const q of c.m){const a=PCOLS.includes(q[1])?q[1]:PCOLS[0];let i=Math.floor(hr('col2',c.id,q[0])*8),b;
  for(let t=0;t<16;t++){b=PCOLS[(i+t)%8];if(b!==a&&!used.has(a+b))break}used.add(a+b);out[q[0]]=[a,b]}return out}
 const comboBy=(c,a,b)=>{const R=rivCols(c);const k=Object.keys(R).find(k=>R[k][0]===a&&R[k][1]===b);return k||null};
 const myLook=c=>{const p=profD(),o=c?getMod(c.id):{};return{col:o.col||p.col,col2:o.col2||p.col2,num:c?myNum(c):p.num}};
@@ -2278,7 +2363,7 @@ const duo=(a,b,sz)=>'<span class="duo" style="--a:'+a+';--b:'+b+(sz?';width:'+sz
 const pad2=n=>String(n); // números de coche: 7, no 07 (decisión 16-dic)
 const dorsal=(n,sm)=>'<span class="dor'+(sm?' sm':'')+'">'+pad2(n)+'</span>';
 const memId=n=>Math.floor(hr('id',n)*2176782336).toString(36).toUpperCase().padStart(6,'0');
-const joinDay=(c,k)=>k===ME?(c.created||TODAY-60-Math.floor(hr('jm',c.id)*60)):TODAY-20-Math.floor(hr('jn',c.id,k)*150);
+const joinDay=(c,k)=>c.jd&&c.jd[k]!=null?c.jd[k]:k===ME?(c.created||TODAY-60-Math.floor(hr('jm',c.id)*60)):TODAY-20-Math.floor(hr('jn',c.id,k)*150);
 const MESL=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 // partidas y victorias de un miembro en esta competición (días con vuelta / días ganados; en rápido, carreras)
 function memStats(c,k){let g=0,w=0,last=null,sw=0;const j=joinDay(c,k),find=L=>L.findIndex(e=>k===ME?e.me:(!e.me&&e.n===k));
@@ -2416,7 +2501,7 @@ comp(id){const c=COMPS().find(x=>x.id===id)||COMPS()[0],own=!c.id.startsWith('d'
   box='<section class="box">'+trkSvg(x.ci,'#f4f4f4',20,'','height:58px;width:auto;max-width:50px;flex:none')+'<div><p class="k y">'+(VIEW.day===TODAY?'Hoy':fday(VIEW.day))+'</p><b class="big">'+esc(CIRCUITS[x.ci].name)+'</b><p class="note">Quedan '+L+' de '+c.att+' intentos</p></div></section>';
   note=rules(c)+' al día · temporadas de '+sLen(c)+' días.';
   rows='<div class="tabs2">'+tabs.map((t,i)=>'<button data-a="ctab" data-v="'+i+'" class="'+(i===tab?'on':'')+'">'+t+'</button>').join('')+'</div><div class="rows">'+rows+'</div>'}
- return DEMOTAG+'<div class="col" style="width:250px;flex:none">'+
+ return (c.srv?'':DEMOTAG)+'<div class="col" style="width:250px;flex:none">'+
  '<button class="lnk" data-a="go" data-v="inicio">‹ Competiciones</button>'+
  '<h1 class="ttl">'+esc(c.name)+'</h1>'+
  '<div style="display:flex;align-items:center;gap:8px">'+avs(c,24)+'<button class="b2 sm" style="margin-left:auto" data-a="rules">Reglas</button><button class="b2 sm" data-a="invite" data-v="'+esc(c.id)+'">+ Invitar</button></div>'+box+
@@ -2424,7 +2509,7 @@ comp(id){const c=COMPS().find(x=>x.id===id)||COMPS()[0],own=!c.id.startsWith('d'
  (fast?'<button class="lnk" data-a="restart" data-v="'+esc(c.id)+'">Empezar de nuevo (pruebas)</button>':'')+
  
  (done?'':'<div style="margin-top:auto;display:flex;gap:8px">'+trainBtn(x,c.id)+'<button class="cta" style="flex:1;min-height:56px;font-size:28px" data-a="run" data-v="'+esc(c.id)+'" '+(L?'':'disabled')+'>'+(L?'CORRER':'SIN INTENTOS')+'</button></div>')+'</div>'+
- '<div class="col" style="flex:1;padding-top:14px">'+rows+'<p class="note">'+note+' <button class="lnk inl" data-a="rules">Ver reglas</button>'+(own?' Los rivales son de ejemplo.':'')+'</p></div>'+(sub.mem!=null?sheetHTML(c,sub.mem):'')+(sub.rules?rulesHTML(c):'')+(sub.alias?aliasHTML(c):'')+(sub.pod?podHTML(c):'')},
+ '<div class="col" style="flex:1;padding-top:14px">'+rows+'<p class="note">'+note+' <button class="lnk inl" data-a="rules">Ver reglas</button>'+(own&&!c.srv?' Los rivales son de ejemplo.':c.srv?' Los tiempos de los demás llegarán en el siguiente paso.':'')+'</p></div>'+(sub.mem!=null?sheetHTML(c,sub.mem):'')+(sub.rules?rulesHTML(c):'')+(sub.alias?aliasHTML(c):'')+(sub.pod?podHTML(c):'')},
 
 nueva(){const ty=sub.ty||'temporada',how=sub.how||'puntos',races=sub.races||5,tr=sub.tr!=null?sub.tr:(ty==='rapido'?2:3),at=sub.at||(ty==='rapido'?3:5);
  const step=(k,v,lbl,min,max)=>'<div class="stp"><span class="k">'+lbl+'</span><div><button data-a="step" data-v="'+k+',-1" '+(v<=min?'disabled':'')+'>−</button><b>'+(k==='tr'?(v?v+' min':'sin entreno'):v)+'</b><button data-a="step" data-v="'+k+',1" '+(v>=max?'disabled':'')+'>+</button></div></div>';
@@ -2495,8 +2580,8 @@ unirse(){const P=sub.jprev;
  '<label class="fld"><span class="k">Código de invitación</span><input id="jCode" maxlength="8" autocomplete="off" placeholder="RBF-K3Z" style="text-transform:uppercase" value="'+esc(sub.jcode||'')+'"></label>'+
  '<button class="b2" data-a="jfind">Buscar</button><p class="note">Te lo pasa quien creó la competición. Antes de entrar verás cómo es.</p></div>'+
  '<div class="col" style="flex:1.2">'+(P?'<section class="jprev" style="--c:'+P.col+'"><div class="jtop">'+trkSvg(circuitOfDay(VIEW.day),'#f4f4f4',20,'tr')+'<b>'+esc(P.name)+'</b>'+avs(P,24)+'</div>'+
- inf('Miembros',(P.m.length)+' · admin '+esc(P.admins[0]))+inf('Tipo','Temporada completa · '+sLen(P)+' días')+inf('Cada día',rules(P))+inf('Puntos',P.how==='puntos'?'10, 8, 6… por puesto':'1 por día ganado')+
- '</section><button class="cta" data-a="jgo">UNIRME</button><p class="note">Demo: la competición y sus rivales son de ejemplo hasta que haya servidor.</p>':
+ inf('Miembros',(P.m.length)+(P.admins[0]?' · admin '+esc(P.admins[0]):''))+inf('Tipo',P.type==='rapido'?'Campeonato rápido · '+P.races+' carreras':'Temporada completa · '+sLen(P)+' días')+inf('Cada día',rules(P))+inf('Puntos',P.how==='puntos'?'10, 8, 6… por puesto':'1 por día ganado')+
+ '</section><button class="cta" data-a="jgo">UNIRME</button>'+(P.srv?'<p class="note">Al entrar eliges tu nombre, tus dos colores y tu número.</p>':'<p class="note">Demo: la competición y sus rivales son de ejemplo hasta que haya servidor.</p>'):sub.jbusy?'<div class="empty" style="flex:1"><b>Buscando…</b></div>':
  '<div class="empty" style="flex:1"><b>Escribe el código</b><p>Aquí verás el nombre, los miembros y las reglas antes de unirte.</p></div>')+'</div>'},
 garajeOld(){return'<section class="gwin"><p class="k">Garaje</p><h1 class="ttl">Tu coche</h1></section>'+
  '<div class="col gside"><p class="k">Carrocería</p><div class="skins">'+SKINS.map((k,i)=>'<button data-a="skin" data-v="'+i+'" class="'+(i===skinIdx?'on':'')+'"><svg viewBox="0 0 120 64"><path d="'+SIL[i]+'" fill="'+(i===skinIdx?'#f4f4f4':'#a3a8b3')+'"/></svg>'+k.label+'</button>').join('')+'</div>'+
@@ -2631,7 +2716,7 @@ function rulesHTML(c){const fast=c.type==='rapido',cr=c.admins[0],crN=cr===ME?my
  inf('Intentos',c.att+(fast?' por carrera':' al día'))+
  (fast?'':inf('Temporadas',sLen(c)+' días'))+
  inf('Puntos',fast||c.how==='puntos'?'10, 8, 6, 5, 4, 3, 2, 1 por puesto':'1 por cada día ganado')+
- inf('Creada por',esc(crN))+'</div>'+
+ inf('Creada por',esc(crN))+(c.srv?inf('Código',esc(c.code)):'')+'</div>'+
  '<div class="col" style="flex:1"><p class="k">Cómo se juega</p><ul class="how">'+
  (c.train?'<li>Entrena antes de tus intentos cronometrados.</li>':'')+
  '<li>Si abandonas durante tu prueba, perderás el intento.</li>'+
@@ -2760,7 +2845,7 @@ function setZurdo(v){document.body.classList.toggle('zurdo',v);store.set(ZURK,v?
  const h2=document.createElement('h3');h2.textContent=SRV?'Cuenta':'Cuenta (demo)';list.append(h2);
  if(SRV){const q=document.createElement('p');q.className='cnote';q.id='s_acc';q.textContent=store.get(ACCK)||'';list.append(q)}
  const b=document.createElement('button');b.className='btn';b.style.width='100%';b.textContent='Cerrar sesión y volver a la bienvenida';list.append(b);
- b.addEventListener('click',()=>{if(SRV)srvSignOut();try{localStorage.removeItem(ACCK)}catch(_){}parkPanel();show('bienvenida',null,'l')})}
+ b.addEventListener('click',()=>{if(SRV){srvSignOut();try{localStorage.removeItem('rebufo.srv.comps')}catch(_){}}try{localStorage.removeItem(ACCK)}catch(_){}parkPanel();show('bienvenida',null,'l')})}
 if(store.get(ECOK)==='1')setEco(true);
 if(store.get(ZURK)==='1')setZurdo(true);
 // ----- botones de las pantallas -----
@@ -2769,6 +2854,7 @@ const keepName=()=>{const e=$('ncName');if(e)sub.nm=e.value};
 const keepAlias=()=>{const e=$('alName');if(e)sub.anm=e.value};
 const keepEd=()=>{const e=$('edName');if(e&&sub.pd)sub.pd.n=e.value};
 scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;
+ if(typeof srvAct==='function'&&srvAct(a,v,b))return;
  if(a==='go')show(v,undefined,'l');
  else if(a==='comp'){Object.assign(sub,{ctab:0,hs:null,race:null,mem:null,conf:null});const c=COMPS().find(x=>x.id===v);if(c)openFlow(c);show('comp',v);if(sub.pod)confetti(60)}
  else if(a==='rules'){sub.rules=true;rerender()}
@@ -2803,6 +2889,7 @@ scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.d
   if(SRV){const btn=document.querySelector('[data-a=wgo]'),lbl=btn.textContent;btn.disabled=true;btn.textContent='UN MOMENTO…';
    (async()=>{try{if(arg==='new')await srvSignUp(m,pw);else await srvSignIn(m,pw);store.set(ACCK,m);
      let P=null;try{P=await srvLoadProfile()}catch(e){}
+     try{await srvSync()}catch(e){}
      if(P){useRemoteProf(P);toast('Hola de nuevo, '+me());goHome()}
      else{try{localStorage.removeItem(PROFK)}catch(e){}toast(arg==='new'?'Cuenta creada. Ahora, tu piloto':'Crea tu piloto',2500);show('editor',true)}
     }catch(e){toast(srvErr(e),3500);btn.disabled=false;btn.textContent=lbl}})();return}
@@ -2968,7 +3055,7 @@ function newCircuit(live){const ci=circuitOfDay(TODAY),y=TODAY-1,yc=circuitOfDay
  document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target.closest('button')||e.target===d)d.remove()})}
 // al abrir: bienvenida (cuenta) → crear piloto → donde lo dejaste (o la competición de la invitación)
 sub.invite=(()=>{try{const m=(location.search+location.hash).match(/codigo=([A-Za-z0-9-]{4,10})/i);return m?m[1].toUpperCase():null}catch(e){return null}})();
-function goHome(dir){if(sub.invite){const c=sub.invite;sub.invite=null;sub.jcode=c;sub.jprev=fakeComp(c);show('unirse',undefined,dir);return}
+function goHome(dir){if(sub.invite){const c=sub.invite;sub.invite=null;sub.jcode=c;if(typeof srvOn==='function'&&srvOn()){show('unirse',undefined,dir);srvPreview(c);return}sub.jprev=fakeComp(c);show('unirse',undefined,dir);return}
  let w=null;try{w=JSON.parse(store.get(WHEREK)||'null')}catch(e){}
  const c=w&&w.n==='comp'&&COMPS().find(x=>x.id===w.a);
  if(c){Object.assign(sub,{ctab:0,hs:null,race:null,mem:null});openFlow(c);show('comp',c.id,dir);return}
@@ -2979,6 +3066,7 @@ if(startS==='welcome')show('bienvenida',null,'none');else if(startS==='editor')s
 // con servidor: si la sesión ha caducado, a la bienvenida; si sigue, se trae el piloto guardado allí
 if(SRV&&startS!=='welcome')srvSession().then(u=>{if(!u){try{localStorage.removeItem(ACCK)}catch(e){}if(cur!=='carrera')show('bienvenida',null,'none');return}
  const a=$('s_acc');if(a)a.textContent=u.email||'';
+ srvRefresh(true);
  srvLoadProfile().then(P=>{if(P){useRemoteProf(P);if(!sub.pd&&cur!=='carrera')rerender()}else if(prof())srvSaveProfile(profD()).catch(()=>{})}).catch(()=>{})}).catch(()=>{});
 if(startS==='home'&&store.get('rebufo.abrirAjustes')==='1'){store.set('rebufo.abrirAjustes','0');show('ajustes',undefined,'none');setTimeout(()=>{const g=[...document.querySelectorAll('#list h3')].find(h=>h.textContent==='Gráficos');if(g)g.scrollIntoView({block:'start'})},300)}
 {const b=$('boot'),ci=circuitOfDay(TODAY),w=document.createElement('div');w.className='btrk';
