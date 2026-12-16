@@ -2353,7 +2353,7 @@ function srvGhost(x){const s=slotOf(x),c=x&&x.comp;if(!s||!c)return;
    for(const g of rows){if(!g.data)continue;const n=Object.keys(U).find(m=>U[m]===g.user_id);if(!n)continue;const cl=(c.cols||{})[n]||[];
     L.push({n,t:g.time_ms/1000,c1:cl[0]||'#888888',c2:cl[1]||null,num:(c.nums||{})[n],d:g.data.split(',').map(Number)})}
    RGH=L;rgFree(new Set());
-   const e=$('cdR');if(e&&L.length&&RUN.mode==='count'){const b=L[0];e.innerHTML='Fantasmas: <b>'+L.length+(L.length>1?' rivales':' rival')+'</b> · el mejor, <b>'+esc(b.n)+' '+fmt(b.t)+'</b>';e.hidden=false}})
+   })
   .catch(()=>{})}
 
 // ===== MENÚS Y PANTALLAS (v4) =====
@@ -3065,7 +3065,7 @@ function startRun(kind,x){x=x||ctxG();{const L=myLook(x.comp);setLook(L.col,L.nu
  for(const k in inp)inp[k]=false;for(const b of document.querySelectorAll('.pad button'))b.classList.remove('on');
  const where=x.comp?esc(x.comp.name)+(x.race!=null?' · carrera '+(x.race+1):''):'Global';
  $('cdL').innerHTML=where+' · '+esc(TRACK.name)+' · <b>'+(kind==='oficial'?'intento '+RUN.att+' de '+x.att:'entreno, no cuenta')+'</b>';
- $('cdR').innerHTML='A batir: <b>'+fmt(T.best)+'</b>';$('cdR').hidden=T.best==null;
+ $('cdR').innerHTML='A batir: <b>'+fmt(T.best)+'</b>';$('cdR').hidden=T.best==null||srvOn();
  rgClear();if(srvOn())srvGhost(x);RUN.cd=3.3;RUN.go=0;elCd.hidden=false;setMode('count');mapSize();countStep(0)} // el minimapa se mide ya visible (oculto mide 0)
 function countStep(dt){RUN.cd-=dt;const L=document.querySelectorAll('#lights i');
  if(RUN.cd>0){const n=Math.ceil(RUN.cd/1.1);setTxt($('cdN'),String(n));L.forEach((l,i)=>l.className=i<4-n?'r':'')}
