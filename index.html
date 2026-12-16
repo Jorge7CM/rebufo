@@ -2310,6 +2310,10 @@ function srvFinish(lap,spl){const p=RUN.ap;RUN.ap=null;if(!p)return;
  p.then(a=>{if(!a)return;return rpc('finish_attempt',{p_id:a.id,p_time_ms:lap==null?null:Math.round(lap*1000),p_splits:spl&&spl.length?spl.map(v=>Math.round(v*1000)):null,p_ghost:null})
    .then(()=>{const e=BC[a.s.scope+'|'+a.s.k];if(e)e.at=0;srvNeed(a.s.scope,a.s.k)})})
   .catch(e=>toast('No se pudo guardar el tiempo: '+srvMsg(e),4000))}
+// la clasificación se actualiza sola cada 15 s mientras la miras (sin recargar la página)
+setInterval(()=>{if(document.hidden||!srvOn()||RUN.mode!=='menu'||!['comp','global','inicio'].includes(cur))return;
+ if(sub.alias||sub.rules||sub.mem!=null||sub.pod||document.querySelector('#dlg'))return;const f=document.activeElement;if(f&&/INPUT|TEXTAREA/.test(f.tagName))return;
+ for(const k in BC)if(!BC[k].q)BC[k].at=0;rerender()},15000);
 
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
