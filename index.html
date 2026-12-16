@@ -2736,7 +2736,7 @@ result(){const R=RUN.res||{},x=R.ctx,c=x.comp,ok=R.lap!=null,L=leftX(x),fast=c&&
  const now=cD(x).b,chg=(a,b)=>a==null?(b==null?'':''):b<a?'<span class="up" style="color:#9fd2ee">▲ sube '+num(a-b)+'</span>':b>a?'<span style="color:#ff6b6b">baja '+num(b-a)+'</span>':'';
  const rw=(name,a,b,txt,bg)=>'<div class="rw"'+(bg?' style="background:'+bg+'"':'')+'><span class="n">'+name+'</span><span class="note">'+chg(a,b)+'</span><span class="t" style="min-width:44px;text-align:right;color:'+(b===1?'#ffcf3f':'#c9ccd3')+'">'+(b?txt(b):'—')+'</span></div>';
  let rows,title,where;
- if(!c){const G=gDay(VIEW.day);title='Global (todos)';where='Global';rows=rw('Ranking de hoy',gRank(G,R.prev),gRank(G,now),b=>'#'+num(b),'#1d2b33')+'<p class="note">Cada competición tiene sus propios intentos: esta vuelta solo cuenta para el global.</p>'}
+ if(!c){const G=gDay(VIEW.day);title='Global (todos)';where='Global';rows=(()=>{const p=gRank(G,now),np=G.np||0;let h=rw('Ranking de hoy',p,p,b=>'#'+num(b),'#1d2b33');if(p&&np)h=h.replace('<span class="note"></span>','<span class="note" style="color:#9fd2ee">Top '+Math.max(1,Math.ceil(p/np*100))+' %</span>');return h})()+'<p class="note">Cada competición tiene sus propios intentos: esta vuelta solo cuenta para el global.</p>'}
  else if(fast){where=esc(c.name)+' · carrera '+(x.race+1)+' de '+c.races;title=esc(c.name);
   rows=rw('Carrera '+(x.race+1),myPos(raceRank(c,x.race,R.prev)),myPos(raceRank(c,x.race,now)),ord)}
  else{where=esc(c.name);title=esc(c.name);rows=rw('Hoy',myPos(dayRank(c,VIEW.day,R.prev)),myPos(dayRank(c,VIEW.day,now)),ord)+'<div class="rw"><span class="n">Temporada '+seasonOf(c,VIEW.day)+'</span><span class="t" style="color:#c9ccd3">'+(myPos2(seasonPts(c))?ord(myPos2(seasonPts(c))):'—')+'</span></div>'}
