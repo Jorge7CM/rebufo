@@ -2189,7 +2189,14 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 const SRVCK='rebufo.srv.comps';
 const srvOn=()=>!!(SRV&&SRV.user);
 const srvComps=()=>{if(!SRV||!store.get(ACCK))return[];try{return JSON.parse(store.get(SRVCK)||'[]')}catch(e){return[]}};
-let srvLast=0,srvBusy=null;
+let srvLast=0,srvBusy=null;const NQ=[];
+// avisos del servidor: competición borrada por un admin o te han sacado. Si estabas dentro, vuelves a tus competiciones
+function srvNotes(){if(RUN.mode!=='menu'||document.querySelector('#dlg'))return;
+ if(cur==='comp'&&!COMPS().some(c=>c.id===arg)){sub.rules=false;sub.alias=false;sub.mem=null;show('inicio',undefined,'l')}
+ const n=NQ.shift();if(!n)return;const c='«'+esc(n.comp_name)+'»',w=esc(n.by_alias||'un admin');
+ const d=document.createElement('div');d.id='dlg';
+ d.innerHTML='<div class="dbox"><h2>'+(n.kind==='del'?'Competición eliminada':'Te han sacado')+'</h2><p>'+(n.kind==='del'?c+' ha sido eliminada por '+w+'.':w+' te ha sacado de '+c+'.')+'</p><div class="dbtn"><button class="b2 solid" data-x="1">Vale</button></div></div>';
+ document.body.appendChild(d);d.addEventListener('click',e=>{if(!e.target.closest('[data-x]'))return;d.remove();srvNotes()})}
 function srvMap(c,mm){const me=SRV.user.id,mine=mm.find(x=>x.user_id===me),oth=mm.filter(x=>x.user_id!==me),O=f=>Object.fromEntries(oth.map(x=>[x.alias,f(x)]));
  if(mine){const o=getMod(c.id);Object.assign(o,{alias:mine.alias,num:mine.num,col:mine.col1,col2:mine.col2});delete o.left;setMod(c.id,o)}
  const x={id:c.id,srv:1,code:c.code,name:c.name,col:c.col,type:c.type,how:c.how,train:c.train,att:c.att,slen:c.slen,start:c.start_day,created:mine?mine.joined_day:c.start_day,
@@ -2200,11 +2207,12 @@ async function srvSync(){if(!srvOn())return false;if(srvBusy)return srvBusy;
  srvBusy=(async()=>{try{const r1=await SRV.sb.from('competitions').select('*').order('created_at');if(r1.error)throw r1.error;
   const ids=r1.data.map(c=>c.id);let M=[];
   if(ids.length){const r2=await SRV.sb.from('members').select('*').in('comp_id',ids);if(r2.error)throw r2.error;M=r2.data}
-  store.set(SRVCK,JSON.stringify(r1.data.map(c=>srvMap(c,M.filter(m=>m.comp_id===c.id)))));srvLast=Date.now();return true}finally{srvBusy=null}})();
+  store.set(SRVCK,JSON.stringify(r1.data.map(c=>srvMap(c,M.filter(m=>m.comp_id===c.id)))));srvLast=Date.now();
+  try{const N=await rpc('take_notices',{});if(N&&N.length)NQ.push(...N)}catch(e){}return true}finally{srvBusy=null}})();
  return srvBusy}
 // vuelve a pedir la lista si hace rato (al ir a Competiciones o al volver a la app)
 function srvRefresh(force){if(!srvOn()||(!force&&Date.now()-srvLast<20e3))return;
- srvSync().then(()=>{if(['inicio','comp','perfil'].includes(cur)&&!sub.alias&&!document.querySelector('#dlg'))rerender()}).catch(()=>{})}
+ srvSync().then(()=>{srvNotes();if(['inicio','comp','perfil'].includes(cur)&&!sub.alias&&!document.querySelector('#dlg'))rerender()}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)srvRefresh()});
 const srvMsg=e=>{const m=String((e&&e.message)||e||'');
  if(/members_comp_id_num_key|dorsal/i.test(m))return'Ese número ya lo lleva otro';
@@ -2313,7 +2321,9 @@ function srvFinish(lap,spl){const p=RUN.ap;RUN.ap=null;if(!p)return;const gh=lap
 // la clasificación se actualiza sola cada 15 s mientras la miras (sin recargar la página)
 setInterval(()=>{if(document.hidden||!srvOn()||RUN.mode!=='menu'||!['comp','global','inicio'].includes(cur))return;
  if(sub.alias||sub.rules||sub.mem!=null||sub.pod||document.querySelector('#dlg'))return;const f=document.activeElement;if(f&&/INPUT|TEXTAREA/.test(f.tagName))return;
- for(const k in BC)if(!BC[k].q)BC[k].at=0;rerender()},15000);
+ for(const k in BC)if(!BC[k].q)BC[k].at=0;rerender();srvRefresh(cur==='comp')},15000);
+// al volver de correr, enseña los avisos que hayan llegado
+setInterval(()=>{if(NQ.length&&srvOn())srvNotes()},2000);
 
 // PASO 6: fantasmas de los rivales. Al correr en una competición del servidor salen a la vez los
 // fantasmas de los demás participantes que tengan tiempo en esa prueba (día o carrera), cada uno con
@@ -2410,7 +2420,7 @@ const myComps=()=>{try{return JSON.parse(store.get(COMPK)||'[]')}catch(e){return
 const MODK='rebufo.v4.cmod.';
 const getMod=id=>{try{return JSON.parse(store.get(MODK+id)||'{}')||{}}catch(e){return{}}};
 const setMod=(id,o)=>store.set(MODK+id,JSON.stringify(o));
-const COMPS=()=>(typeof srvComps==='function'?srvComps():[]).concat(DEMO,myComps()).map(c=>{if(c.srv)return c;const o=getMod(c.id);if(o.left)return null;const rm=o.rm||[];
+const COMPS=()=>(SRV?srvComps():DEMO.concat(myComps())).map(c=>{if(c.srv)return c;const o=getMod(c.id);if(o.left)return null;const rm=o.rm||[];
  return Object.assign({},c,{m:c.m.filter(q=>!rm.includes(q[0])),admins:o.admins||c.admins||[ME]})}).filter(Boolean);
 const isAdm=(c,k)=>c.admins.includes(k);
 // ----- PERFIL: nombre general, colores de tus coches, casco del piloto y número -----
@@ -2550,7 +2560,7 @@ inicio(){const x=ctxG(),ci=x.ci,L=leftX(x);
   return'<button class="card'+(p?' pend':'')+'" data-a="comp" data-v="'+esc(c.id)+'"><div class="top" style="background:'+c.col+'">'+trkSvg(I.ci,'#f4f4f4',20,'tr')+
   '<span class="mem">'+(c.m.length+1)+' miembros</span>'+(pend(c)?'<i class="pdot" title="Te quedan intentos"></i>':'')+'<div class="av">'+avs(c)+'</div></div>'+
   '<div class="bot"><div><b>'+esc(c.name)+'</b><p>'+I.line+'</p></div><div class="chips">'+I.chips+'</div></div></button>'}).join('');
- return DEMOTAG+'<div class="col" style="flex:1">'+
+ return (SRV?'':DEMOTAG)+'<div class="col" style="flex:1">'+
  '<section class="today">'+trkSvg(ci,'#ffcf3f',24,'','height:46px;width:auto;max-width:46px;flex:none')+
  '<div class="nm"><p class="k">'+when+'</p><b>'+esc(CIRCUITS[ci].name)+'</b><p class="att">quedan <b>'+L+' de '+x.att+'</b> intentos</p></div>'+
  (VIEW.day===TODAY?'<div class="clock"><p class="k">Nuevo circuito en</p><b id="chg">'+changeIn()+'</b><small>cambia a las '+changeAt()+'</small></div>':'')+trainBtn(x,'g')+
@@ -2653,7 +2663,7 @@ editor(first){const p=sub.pd||(sub.pd=Object.assign(profD(),first&&!store.get(NA
  '<span class="k">Tu número</span><div class="dsel"><button class="b2" data-a="pnum" data-v="-10">«</button><button class="b2" data-a="pnum" data-v="-1">−</button>'+dorsal(p.num)+'<button class="b2" data-a="pnum" data-v="1">+</button><button class="b2" data-a="pnum" data-v="10">»</button></div>'+
  '<button class="cta" data-a="edsave">'+(first?'EMPEZAR':'GUARDAR')+'</button></div>'},
 unirse(){const P=sub.jprev;
- return DEMOTAG+'<div class="col" style="flex:1"><button class="lnk" data-a="go" data-v="inicio">‹ Competiciones</button><h1 class="ttl">Unirme con un código</h1>'+
+ return (SRV?'':DEMOTAG)+'<div class="col" style="flex:1"><button class="lnk" data-a="go" data-v="inicio">‹ Competiciones</button><h1 class="ttl">Unirme con un código</h1>'+
  '<label class="fld"><span class="k">Código de invitación</span><input id="jCode" maxlength="8" autocomplete="off" placeholder="RBF-K3Z" style="text-transform:uppercase" value="'+esc(sub.jcode||'')+'"></label>'+
  '<button class="b2" data-a="jfind">Buscar</button><p class="note">Te lo pasa quien creó la competición. Antes de entrar verás cómo es.</p></div>'+
  '<div class="col" style="flex:1.2">'+(P?'<section class="jprev" style="--c:'+P.col+'"><div class="jtop">'+trkSvg(circuitOfDay(VIEW.day),'#f4f4f4',20,'tr')+'<b>'+esc(P.name)+'</b>'+avs(P,24)+'</div>'+
