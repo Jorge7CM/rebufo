@@ -2356,6 +2356,29 @@ function srvGhost(x){const s=slotOf(x),c=x&&x.comp;if(!s||!c)return;
    })
   .catch(()=>{})}
 
+// PASO 7: chat de cada competición en el servidor. Los mensajes llegan al momento (realtime de Supabase);
+// además, mientras el chat está abierto, se miran los nuevos cada 4 s por si el directo falla.
+const CH={};
+function chAdd(c,rows){const o=CH[c.id],me=SRV.user.id,U=c.uids||{};
+ for(const r of rows){if(o.seen.has(r.id))continue;o.seen.add(r.id);o.last=Math.max(o.last,r.id);
+  const k=r.user_id===me?ME:(Object.keys(U).find(n=>U[n]===r.user_id)||'Alguien');o.L.push({k,t:r.body,ts:Date.parse(r.created_at)})}
+ o.L.sort((a,b)=>a.ts-b.ts);if(o.L.length>120)o.L=o.L.slice(-120)}
+function chPaint(){const m=$('cmsgs');if(!m)return;const e=$('chatIn'),v=e?e.value:'',f=e&&document.activeElement===e,end=m.scrollTop+m.clientHeight>=m.scrollHeight-30;
+ rerender();const e2=$('chatIn');if(e2){e2.value=v;if(f)e2.focus({preventScroll:true})}const m2=$('cmsgs');if(m2&&end)m2.scrollTop=m2.scrollHeight}
+function chFetch(c){const o=CH[c.id];if(o.busy)return;o.busy=1;
+ let q=SRV.sb.from('messages').select('id,user_id,body,created_at').eq('comp_id',c.id);
+ q=(o.last?q.gt('id',o.last).order('id'):q.order('id',{ascending:false}).limit(80));
+ q.then(({data,error})=>{o.busy=0;if(error)return;const n=o.L.length;chAdd(c,data||[]);o.ok=1;if(o.L.length!==n||!o.shown){o.shown=1;chPaint()}},()=>{o.busy=0})}
+function srvChatLog(c){let o=CH[c.id];
+ if(!o){o=CH[c.id]={L:[],seen:new Set(),last:0};
+  try{o.ch=SRV.sb.channel('chat-'+c.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'comp_id=eq.'+c.id},
+   p=>{const cc=COMPS().find(x=>x.id===c.id)||c;chAdd(cc,[p.new]);chPaint()}).subscribe()}catch(e){}}
+ chFetch(c);return o.L}
+function srvChatSend(c,t){const e=$('chatIn');if(e)e.value='';
+ SRV.sb.from('messages').insert({comp_id:c.id,body:t.slice(0,300)}).select('id,user_id,body,created_at').single()
+  .then(({data,error})=>{if(error){toast('No se pudo enviar: '+srvMsg(error),3500);const e2=$('chatIn');if(e2&&!e2.value)e2.value=t;return}chAdd(c,[data]);chPaint();chatEnd()})}
+setInterval(()=>{if(document.hidden||!srvOn()||!$('cmsgs')||cur!=='comp')return;const c=COMPS().find(x=>x.id===arg);if(c&&c.srv&&CH[c.id])chFetch(c)},4000);
+
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
 // tiempos salen de una fórmula fija por día. Lo tuyo sí es real: tus intentos y tiempos se
@@ -2737,15 +2760,15 @@ function statChips(c,S){return'<span class="st">'+IC.flag+plural(S.g,'carrera','
 // ----- CHAT de cada competición (de prueba: se guarda solo en este móvil; los rivales contestan frases de ejemplo) -----
 const CHATK='rebufo.v4.chat.';
 const CHATR=['¡Vaya vuelta!','Hoy la curva del final me ha matado','Mañana os pillo','¿Quién ha bajado del minuto?','Ese circuito es una pasada','Voy a entrenar un rato más','Buen tiempo, ¿cómo lo haces?','La chicane es la clave','Me ha faltado nada','¡Ánimo a todos!'];
-function chatLog(c){let L=null;try{L=JSON.parse(store.get(CHATK+c.id)||'null')}catch(e){}
+function chatLog(c){if(c.srv&&srvOn())return srvChatLog(c);let L=null;try{L=JSON.parse(store.get(CHATK+c.id)||'null')}catch(e){}
  if(!L){L=c.m.slice(0,3).map((q,i)=>({k:q[0],t:CHATR[Math.floor(hr('chat',c.id,q[0])*CHATR.length)],ts:Date.now()-(3-i)*3600e3}));store.set(CHATK+c.id,JSON.stringify(L))}return L}
 const hhmm=ts=>{const d=new Date(ts);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 function chatHTML(c){const L=chatLog(c),R=rivCols(c),lk=myLook(c);
  return'<div class="chat"><div class="cmsgs" id="cmsgs">'+(L.length?L.map(m=>{const mine=m.k===ME,col=mine?lk.col:(R[m.k]||['#a3a8b3'])[0],n=mine?myName(c):m.k;
-  return'<div class="cm'+(mine?' me':'')+'"><span class="mav" style="background:'+col+';color:'+fg(col)+'">'+esc(n[0].toUpperCase())+'</span><div><b>'+esc(n)+' <small>'+hhmm(m.ts)+'</small></b><p>'+esc(m.t)+'</p></div></div>'}).join(''):'<p class="note">Aún no hay mensajes.</p>')+'</div>'+
+  return'<div class="cm'+(mine?' me':'')+'"><span class="mav" style="background:'+col+';color:'+fg(col)+'">'+esc(n[0].toUpperCase())+'</span><div><b>'+esc(n)+' <small>'+hhmm(m.ts)+'</small></b><p>'+esc(m.t)+'</p></div></div>'}).join(''):'<p class="note">'+(c.srv&&CH[c.id]&&!CH[c.id].ok?'Cargando…':'Aún no hay mensajes.')+'</p>')+'</div>'+
  '<div class="cin"><input id="chatIn" maxlength="200" autocomplete="off" placeholder="Escribe a la competición"><button class="b2" data-a="chatsend" data-v="'+esc(c.id)+'">Enviar</button></div>'+
- '<p class="note">Chat de prueba: de momento se queda en este móvil. Con servidor lo verán todos.</p></div>'}
-function chatSend(id){const c=COMPS().find(x=>x.id===id),e=$('chatIn');if(!c||!e)return;const t=e.value.trim();if(!t)return;
+ (c.srv?'':'<p class="note">Chat de prueba: de momento se queda en este móvil. Con servidor lo verán todos.</p>')+'</div>'}
+function chatSend(id){const c=COMPS().find(x=>x.id===id),e=$('chatIn');if(!c||!e)return;const t=e.value.trim();if(!t)return;if(c.srv&&srvOn()){srvChatSend(c,t);return}
  const L=chatLog(c);L.push({k:ME,t:t.slice(0,200),ts:Date.now()});store.set(CHATK+c.id,JSON.stringify(L.slice(-80)));rerender();chatEnd();
  if(c.m.length)setTimeout(()=>{const q=c.m[Math.floor(Math.random()*c.m.length)],L2=chatLog(c);L2.push({k:q[0],t:CHATR[Math.floor(Math.random()*CHATR.length)],ts:Date.now()});store.set(CHATK+c.id,JSON.stringify(L2.slice(-80)));
   if($('cmsgs')){rerender();chatEnd()}},1600)}
