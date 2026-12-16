@@ -1853,8 +1853,8 @@ function split(k){const r=RUN.refS;if(!r||r[k]==null)return;const d=T.spl[k]-r[k
 const GHK='rebufo.fantasma.',GHON='rebufo.fantasmaOn';let GH=null,ghostCar=null,REC=[],ghostOn=store.get(GHON)!=='0';
 // el fantasma es el mismo coche (en versión ligera), con su pintura, pero translúcido y más clarito
 const ghCol=c=>{};
-function ghLoad(){GH=null;if(ghostCar)ghostCar.visible=false;try{const o=JSON.parse(store.get(GHK+TRACK.id)||'null');if(o&&o.d)GH={t:o.t,c:o.c||LOOK.cur,d:o.d.split(',').map(Number)}}catch(e){}if(GH)ghCol(GH.c)}
-function ghSave(lap){if(lap==null||REC.length<15||(GH&&GH.t<=lap))return;const c=LOOK.cur||'#e8412f';GH={t:lap,c,d:REC.slice()};ghCol(c);store.set(GHK+TRACK.id,JSON.stringify({t:lap,c,d:REC.join(',')}))}
+function ghLoad(){GH=null;if(ghostCar)ghostCar.visible=false;try{const o=JSON.parse(store.get(GHK+accTag()+TRACK.id)||'null');if(o&&o.d)GH={t:o.t,c:o.c||LOOK.cur,d:o.d.split(',').map(Number)}}catch(e){}if(GH)ghCol(GH.c)}
+function ghSave(lap){if(lap==null||REC.length<15||(GH&&GH.t<=lap))return;const c=LOOK.cur||'#e8412f';GH={t:lap,c,d:REC.slice()};ghCol(c);store.set(GHK+accTag()+TRACK.id,JSON.stringify({t:lap,c,d:REC.join(',')}))}
 function ghMesh(){if(ghostCar&&ghostCar.userData.src===car)return ghostCar;if(ghostCar)scene.remove(ghostCar);
  if(ghostCar)ghostCar.traverse(m=>{if(m.isMesh&&m.userData.ghm){m.geometry.dispose();[].concat(m.material).forEach(x=>x.dispose())}});
  // 5.15: el fantasma es la versión ligera del coche (misma forma, muchos menos triángulos)
@@ -1937,7 +1937,7 @@ function useCircuit(force){const c=CIRCUITS[curIdx()];
  const mk=moodOf(VIEW.day,curIdx());if(mk!==MOOD){setMood(mk);force=true}HL.visible=false; // el monoplaza no lleva faros: de noche alumbran los focos del circuito
  if(TRACK!==c||force)buildTrack(c);setMood(MOOD);
  const a=OPEN?IS:0,b=OPEN?IF:N;CP=Array.from({length:K},(_,k)=>a+Math.round((k+1)*(b-a)/(K+1)));
- BESTKEY='rebufo.mejor.'+c.id;ghLoad();
+ BESTKEY='rebufo.mejor.'+accTag()+c.id;ghLoad();
  setTxt(elTrk,trackLabel());mapSize();toStart();lastPg=-1}
 useCircuit();
 // 5.17: aplicar los gráficos sin recargar: texturas, cielo, tu coche (y su fantasma) y el circuito
@@ -1976,6 +1976,8 @@ function tick(raw){
  if(fpsOn&&raw<1){fpsN++;fpsT+=raw;fpsC+=performance.now()-c0;if(fpsT>=0.5){setTxt(elFps,Math.round(fpsN/fpsT)+' FPS · nitidez '+Math.round(PR/PR0*100)+' % · cálculo '+(fpsC/fpsN).toFixed(1).replace('.',',')+' ms');fpsN=fpsT=fpsC=0}}}
 function frame(now){tick((now-last)/1000);last=now;requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+
+function accTag(){try{return SRV&&SRV.user?SRV.user.id.slice(0,8)+'.':''}catch(e){return''}}
 
 // ===== SERVIDOR (Supabase) =====
 // Solo se usa en la web de pruebas (github.io) o en el ordenador (localhost). Dentro del visor de Claude
