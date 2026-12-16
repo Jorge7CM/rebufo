@@ -2213,7 +2213,8 @@ async function srvSync(){if(!srvOn())return false;if(srvBusy)return srvBusy;
   const ids=r1.data.map(c=>c.id);let M=[];
   if(ids.length){const r2=await SRV.sb.from('members').select('*').in('comp_id',ids);if(r2.error)throw r2.error;M=r2.data}
   store.set(SRVCK,JSON.stringify(r1.data.map(c=>srvMap(c,M.filter(m=>m.comp_id===c.id)))));srvLast=Date.now();
-  try{const N=await rpc('take_notices',{});if(N&&N.length)NQ.push(...N)}catch(e){}return true}finally{srvBusy=null}})();
+  try{const N=await rpc('take_notices',{});if(N&&N.length)NQ.push(...N)}catch(e){}
+  srvDev();return true}finally{srvBusy=null}})();
  return srvBusy}
 // vuelve a pedir la lista si hace rato (al ir a Competiciones o al volver a la app)
 function srvRefresh(force){if(!srvOn()||(!force&&Date.now()-srvLast<20e3))return;
@@ -2382,6 +2383,13 @@ function srvChatSend(c,t){const e=$('chatIn');if(e)e.value='';
  SRV.sb.from('messages').insert({comp_id:c.id,body:t.slice(0,300)}).select('id,user_id,body,created_at').single()
   .then(({data,error})=>{if(error){toast('No se pudo enviar: '+srvMsg(error),3500);const e2=$('chatIn');if(e2&&!e2.value)e2.value=t;return}chAdd(c,[data]);chPaint();chatEnd()})}
 setInterval(()=>{if(document.hidden||!srvOn()||!$('cmsgs')||cur!=='comp')return;const c=COMPS().find(x=>x.id===arg);if(c&&c.srv&&CH[c.id])chFetch(c)},4000);
+
+// CUENTA DE DESARROLLADOR: solo ella ve las herramientas de pruebas (lo marca profiles.is_dev en Supabase)
+const DEVK='rebufo.dev';
+{const st=document.createElement('style');st.textContent='body:not(.dev) .devx,body:not(.dev) #fps{display:none!important}';document.head.appendChild(st)}
+function setDev(v){document.body.classList.toggle('dev',!!v);store.set(DEVK,v?'1':'0')}
+setDev(!SRV||store.get(DEVK)==='1');
+function srvDev(){if(!srvOn())return;SRV.sb.from('profiles').select('is_dev').eq('id',SRV.user.id).maybeSingle().then(({data,error})=>{if(!error)setDev(!!(data&&data.is_dev))},()=>{})}
 
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
@@ -2945,6 +2953,7 @@ const ECOK='rebufo.ahorro',ZURK='rebufo.zurdo';
 function setEco(v){ECO60=v;store.set(ECOK,v?'1':'0');PR=v?Math.max(1,Math.min(PR0,1.5)*0.75):PR0;renderer.setPixelRatio(PR);resize();
  const sz=v?1024:2048;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
 function setZurdo(v){document.body.classList.toggle('zurdo',v);store.set(ZURK,v?'1':'0');if(typeof drawCtl==='function')drawCtl()}
+for(const n of list.children)n.classList.add('devx');
 {const mk=(id,txt)=>{const l=document.createElement('label');l.className='tog';l.htmlFor=id;l.innerHTML=txt+'<input type="checkbox" id="'+id+'">';list.append(l);return $(id)};
  const e=mk('s_eco','Ahorro de batería (menos nitidez y sombras, 60 FPS como máximo)');e.checked=store.get(ECOK)==='1';e.addEventListener('change',()=>setEco(e.checked));
  const gk=mk('s_gh','Coche fantasma: repite tu mejor vuelta en cada circuito');gk.checked=ghostOn;gk.addEventListener('change',()=>{ghostOn=gk.checked;store.set(GHON,ghostOn?'1':'0');if(ghostCar)ghostCar.visible=false});
@@ -2961,7 +2970,7 @@ function setZurdo(v){document.body.classList.toggle('zurdo',v);store.set(ZURK,v?
  const h2=document.createElement('h3');h2.textContent=SRV?'Cuenta':'Cuenta (demo)';list.append(h2);
  if(SRV){const q=document.createElement('p');q.className='cnote';q.id='s_acc';q.textContent=(SRV.user&&SRV.user.email)||store.get(ACCK)||'';list.append(q)}
  const b=document.createElement('button');b.className='btn';b.style.width='100%';b.textContent='Cerrar sesión y volver a la bienvenida';list.append(b);
- b.addEventListener('click',()=>{if(SRV){srvSignOut();try{localStorage.removeItem('rebufo.srv.comps')}catch(_){}}try{localStorage.removeItem(ACCK)}catch(_){}parkPanel();show('bienvenida',null,'l')})}
+ b.addEventListener('click',()=>{if(SRV){setDev(false);srvSignOut();try{localStorage.removeItem('rebufo.srv.comps')}catch(_){}}try{localStorage.removeItem(ACCK)}catch(_){}parkPanel();show('bienvenida',null,'l')})}
 if(store.get(ECOK)==='1')setEco(true);
 if(store.get(ZURK)==='1')setZurdo(true);
 // ----- botones de las pantallas -----
