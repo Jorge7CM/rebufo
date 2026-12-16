@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Rebufo",
+    "slug": "rebufo",
+    "version": "0.1.0",
+    "orientation": "landscape",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#15171c",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#15171c"
+    },
+    "android": {
+      "package": "es.rebufo.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#15171c",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-navigation-bar",
+        {
+          "hidden": true,
+          "style": "light"
+        }
+      ],
+      "./plugins/sensor-landscape.js"
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
