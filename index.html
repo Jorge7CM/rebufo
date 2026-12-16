@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Rebufo 5.16 web (con cuentas)</title>
+<title>Rebufo 5.17 web (con cuentas)</title>
 <meta name="claude:search" content="Juego de carreras arcade en 3D en horizontal con tres categorías: Fórmula, un monoplaza en autódromos con césped, gravilla y zona de alerón abierto; Rally, un compacto en tramos de tierra de punto a punto entre olivos; y Buggy, un buggy de chasis tubular en circuitos cortos de tierra con muros de neumáticos. Un circuito al día igual para todos, con las categorías por turnos, intentos limitados, entreno, competiciones privadas con clasificación y ranking Global. Rivales de ejemplo hasta que haya servidor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Saira:wght@500;600;700&display=swap" rel="stylesheet">
@@ -658,6 +658,11 @@ const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.fl
 function noise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
 const FONT='"Saira Condensed","Arial Narrow",sans-serif',textTex=[];
 // textura dibujada con código en un lienzo (las que llevan letras se repintan cuando llega la fuente)
+// 5.17: mejoras de gráficos sin recargar el juego. gfxTex: textura con versión buena (hi) y sencilla (lo);
+// al aplicar se vuelve a pintar la que toque en la misma textura (los materiales que la usan no cambian)
+const GFXT=[];
+function gfxTex(k,hi,lo){const t=(GFX[k]?hi:lo)();let on=GFX[k];
+ GFXT.push(()=>{if(on===GFX[k])return;on=GFX[k];const n=(on?hi:lo)();t.image=n.image;t.needsUpdate=true;n.dispose()});return t}
 function canvasTex(w,h,draw,repeat,hasText){
  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);
  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=ANI;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;
@@ -687,10 +692,11 @@ const scene=new THREE.Scene();
 const SUN=new V3(-0.5,0.6,0.62).normalize(),HORD=0xdde8ee,HOR=lin(HORD),TOP=lin(0x3a80da),SUNC=new THREE.Color(1,0.88,0.68);
 scene.fog=new THREE.Fog(new THREE.Color(HORD),170,950);
 const cam=new THREE.PerspectiveCamera(66,1,0.5,2400);
+const skyFrag=()=>'uniform vec3 top;\nuniform vec3 hor;\nuniform vec3 sun;\nuniform vec3 sunc;\nuniform float stars;\nvarying vec3 d;\nvoid main(){vec3 v=normalize(d);vec3 c=mix(hor,top,pow(clamp(v.y,0.0,1.0),0.45));'+(GFX.cielo?'float hz=exp(-abs(v.y)*9.0);c=mix(c,hor*1.06+sunc*0.08,hz*0.55);c*=1.0-0.18*clamp(v.y-0.35,0.0,1.0);c+=sunc*pow(max(dot(normalize(vec3(v.x,0.0,v.z)),normalize(vec3(sun.x,0.0,sun.z))),0.0),4.0)*hz*0.18;':'')+'float s=max(dot(v,sun),0.0);c+=sunc*(pow(s,900.0)*3.0+pow(s,10.0)*0.22);\nif(stars>0.0){vec3 q=floor(v*180.0);float h=fract(sin(dot(q,vec3(12.9898,78.233,45.164)))*43758.5453);c+=vec3(0.8,0.85,1.0)*step(0.9965,h)*stars*clamp(v.y*4.0,0.0,1.0);}gl_FragColor=vec4(c,1.0);\n#include <encodings_fragment>\n}';
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false,
  uniforms:{top:{value:TOP},hor:{value:HOR},sun:{value:SUN},sunc:{value:SUNC},stars:{value:0}},
  vertexShader:'varying vec3 d;\nvoid main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:'uniform vec3 top;\nuniform vec3 hor;\nuniform vec3 sun;\nuniform vec3 sunc;\nuniform float stars;\nvarying vec3 d;\nvoid main(){vec3 v=normalize(d);vec3 c=mix(hor,top,pow(clamp(v.y,0.0,1.0),0.45));'+(GFX.cielo?'float hz=exp(-abs(v.y)*9.0);c=mix(c,hor*1.06+sunc*0.08,hz*0.55);c*=1.0-0.18*clamp(v.y-0.35,0.0,1.0);c+=sunc*pow(max(dot(normalize(vec3(v.x,0.0,v.z)),normalize(vec3(sun.x,0.0,sun.z))),0.0),4.0)*hz*0.18;':'')+'float s=max(dot(v,sun),0.0);c+=sunc*(pow(s,900.0)*3.0+pow(s,10.0)*0.22);\nif(stars>0.0){vec3 q=floor(v*180.0);float h=fract(sin(dot(q,vec3(12.9898,78.233,45.164)))*43758.5453);c+=vec3(0.8,0.85,1.0)*step(0.9965,h)*stars*clamp(v.y*4.0,0.0,1.0);}gl_FragColor=vec4(c,1.0);\n#include <encodings_fragment>\n}'});
+ fragmentShader:skyFrag()});
 // el cielo se pinta el último: así solo se calcula en los huecos que quedan libres
 const sky=new THREE.Mesh(new THREE.SphereGeometry(1900,32,16),skyMat);sky.frustumCulled=false;sky.renderOrder=2;scene.add(sky);
 const hemi=new THREE.HemisphereLight(lin(0xd6e8ff),lin(0x8c7a55),0.9);scene.add(hemi);
@@ -820,7 +826,7 @@ const at=(i,lat,y)=>{i=IW(i);lat=shiftLat(lat,i);return new V3(PX[i]+LX[i]*lat,y
 const tan=i=>{i=IW(i);return new V3(TX[i],0,TZ[i])},side=i=>{i=IW(i);return new V3(LX[i],0,LZ[i])};
 
 // ===== TEXTURAS (todas dibujadas con código, sin imágenes de fuera) =====
-const asphaltTex=GFX.asf?canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#55585e';x.fillRect(0,0,w,h);
+const asphaltTex=gfxTex('asf',()=>canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#55585e';x.fillRect(0,0,w,h);
  // manchas grandes (parches de asfalto más viejo y más nuevo), grano fino y goma en la trazada
  blotch(x,w,h,40,'rgba(40,42,48,A)',60,180,0.35);blotch(x,w,h,30,'rgba(120,122,128,A)',50,140,0.18);
  const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0.2,'rgba(0,0,0,0)');g.addColorStop(0.42,'rgba(14,14,18,0.38)');g.addColorStop(0.5,'rgba(14,14,18,0.18)');g.addColorStop(0.58,'rgba(14,14,18,0.38)');g.addColorStop(0.8,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,h);
@@ -829,12 +835,12 @@ const asphaltTex=GFX.asf?canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#55585e';x.f
  x.strokeStyle='rgba(30,31,35,0.55)';x.lineWidth=1.2;for(let i=0;i<10;i++){let px=Math.random()*w,py=Math.random()*h;x.beginPath();x.moveTo(px,py);for(let k=0;k<6;k++){px+=(Math.random()-0.5)*40;py+=Math.random()*30;x.lineTo(px,py)}x.stroke()}
  x.fillStyle='#efefef';x.fillRect(20,0,28,h);x.fillRect(w-48,0,28,h);specks(x,w,h,0,[],0,0);
  x.globalAlpha=0.5;for(let i=0;i<1500;i++){x.fillStyle=Math.random()<0.5?'#c9c9c9':'#8d8f94';const s=1+Math.random()*2.2,side=Math.random()<0.5?20:w-48;x.fillRect(side+Math.random()*28,Math.random()*h,s,s)}x.globalAlpha=1;
- x.fillStyle='rgba(0,0,0,0.3)';x.fillRect(0,0,8,h);x.fillRect(w-8,0,8,h)},true):canvasTex(512,512,(x,w,h)=>{x.fillStyle='#55585e';x.fillRect(0,0,w,h);
+ x.fillStyle='rgba(0,0,0,0.3)';x.fillRect(0,0,8,h);x.fillRect(w-8,0,8,h)},true),()=>canvasTex(512,512,(x,w,h)=>{x.fillStyle='#55585e';x.fillRect(0,0,w,h);
  const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0.15,'rgba(0,0,0,0)');g.addColorStop(0.5,'rgba(18,18,22,0.25)');g.addColorStop(0.85,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,h);
  specks(x,w,h,12000,['#72757c','#3b3d42','#63666d','#2e3034'],0.5,2);
  x.fillStyle='#efefef';x.fillRect(10,0,14,h);x.fillRect(w-24,0,14,h);
  x.fillStyle='rgba(0,0,0,0.3)';x.fillRect(0,0,4,h);x.fillRect(w-4,0,4,h);
- specks(x,w,h,2500,['#55585e','#9a9ca1'],0.35,1.5)},true);
+ specks(x,w,h,2500,['#55585e','#9a9ca1'],0.35,1.5)},true));
 const kerbTex=canvasTex(64,128,(x,w,h)=>{x.fillStyle='#d7172f';x.fillRect(0,0,w,h/2);x.fillStyle='#f2f2f2';x.fillRect(0,h/2,w,h/2);x.fillStyle='rgba(0,0,0,0.25)';x.fillRect(w-5,0,5,h);specks(x,w,h,400,['#000','#fff'],0.12,2)},true);
 const sandTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#d6aa70';x.fillRect(0,0,w,h);specks(x,w,h,8000,['#c08f57','#e4c08c','#b5854f','#8c6a46'],0.5,2.5)},true);
 const grassTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#d9d9d9';x.fillRect(0,0,w,h);specks(x,w,h,10000,['#a5a5a5','#f6f6f6','#bdbdbd','#8a8a8a'],0.6,2.2)},true);
@@ -864,30 +870,30 @@ const rimTex=canvasTex(128,128,(x,w,h)=>{const c=64;x.fillStyle='#1b1c1f';x.fill
 
 // --- texturas de las categorías (5.0) ---
 // Rally: camino de tierra con roderas, cuneta de hierba seca y talud de piedra
-const dirtTex=GFX.dirt?canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#a8774a';x.fillRect(0,0,w,h);
+const dirtTex=gfxTex('dirt',()=>canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#a8774a';x.fillRect(0,0,w,h);
  blotch(x,w,h,50,'rgba(120,80,45,A)',50,160,0.35);blotch(x,w,h,35,'rgba(205,165,120,A)',40,120,0.3);
  specks(x,w,h,40000,['#8f6239','#bf8f5e','#9a6c42','#c9a074','#7a5230'],0.55,2);
  for(const c of[0.27,0.73]){const g=x.createLinearGradient((c-0.1)*w,0,(c+0.1)*w,0);g.addColorStop(0,'rgba(70,45,25,0)');g.addColorStop(0.5,'rgba(60,38,20,0.45)');g.addColorStop(1,'rgba(70,45,25,0)');x.fillStyle=g;x.fillRect((c-0.1)*w,0,0.2*w,h);
   x.globalAlpha=0.25;x.strokeStyle='#4a2f18';for(let i=0;i<14;i++){const cx=(c+(Math.random()-0.5)*0.1)*w;x.lineWidth=1+Math.random()*2;x.beginPath();x.moveTo(cx,0);x.lineTo(cx+(Math.random()-0.5)*8,h);x.stroke()}x.globalAlpha=1}
  // piedras con su sombrita
  for(let i=0;i<700;i++){const px=Math.random()*w,py=Math.random()*h,r=1.5+Math.random()*4.5;x.fillStyle='rgba(50,32,18,0.45)';x.beginPath();x.ellipse(px+1.5,py+1.5,r,r*0.7,0,0,7);x.fill();x.fillStyle=['#c8b49a','#9c8a74','#b7a48b','#857360'][i%4];x.beginPath();x.ellipse(px,py,r,r*0.7,Math.random()*3,0,7);x.fill()}
- const e=x.createLinearGradient(0,0,w,0);e.addColorStop(0,'rgba(120,110,60,0.55)');e.addColorStop(0.06,'rgba(0,0,0,0)');e.addColorStop(0.94,'rgba(0,0,0,0)');e.addColorStop(1,'rgba(120,110,60,0.55)');x.fillStyle=e;x.fillRect(0,0,w,h)},true):canvasTex(512,512,(x,w,h)=>{x.fillStyle='#a8774a';x.fillRect(0,0,w,h);
+ const e=x.createLinearGradient(0,0,w,0);e.addColorStop(0,'rgba(120,110,60,0.55)');e.addColorStop(0.06,'rgba(0,0,0,0)');e.addColorStop(0.94,'rgba(0,0,0,0)');e.addColorStop(1,'rgba(120,110,60,0.55)');x.fillStyle=e;x.fillRect(0,0,w,h)},true),()=>canvasTex(512,512,(x,w,h)=>{x.fillStyle='#a8774a';x.fillRect(0,0,w,h);
  specks(x,w,h,9000,['#8f6239','#bf8f5e','#9a6c42','#c9a074','#7a5230'],0.55,2.4);
  for(const c of[0.27,0.73]){const g=x.createLinearGradient((c-0.09)*w,0,(c+0.09)*w,0);g.addColorStop(0,'rgba(70,45,25,0)');g.addColorStop(0.5,'rgba(70,45,25,0.32)');g.addColorStop(1,'rgba(70,45,25,0)');x.fillStyle=g;x.fillRect((c-0.09)*w,0,0.18*w,h)}
  const e=x.createLinearGradient(0,0,w,0);e.addColorStop(0,'rgba(120,110,60,0.55)');e.addColorStop(0.06,'rgba(0,0,0,0)');e.addColorStop(0.94,'rgba(0,0,0,0)');e.addColorStop(1,'rgba(120,110,60,0.55)');x.fillStyle=e;x.fillRect(0,0,w,h);
- specks(x,w,h,1500,['#e0c9a2','#5e4128'],0.5,3)},true);
+ specks(x,w,h,1500,['#e0c9a2','#5e4128'],0.5,3)},true));
 // nieve (5.4): camino de nieve pisada con roderas, cuneta nevada y talud de nieve
-const snowTex=GFX.snow?canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#e8eff5';x.fillRect(0,0,w,h);
+const snowTex=gfxTex('snow',()=>canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#e8eff5';x.fillRect(0,0,w,h);
  blotch(x,w,h,90,'rgba(150,175,205,A)',40,160,0.22);blotch(x,w,h,60,'rgba(255,255,255,A)',30,120,0.5);
  specks(x,w,h,30000,['#d3dde7','#f7fafc','#c6d3df','#ffffff'],0.5,2.4);
  // huellas: dos roderas apisonadas con dibujo de neumático
  for(const c of[0.27,0.73]){const g=x.createLinearGradient((c-0.1)*w,0,(c+0.1)*w,0);g.addColorStop(0,'rgba(110,135,165,0)');g.addColorStop(0.5,'rgba(110,135,165,0.5)');g.addColorStop(1,'rgba(110,135,165,0)');x.fillStyle=g;x.fillRect((c-0.1)*w,0,0.2*w,h);
   x.fillStyle='rgba(95,120,150,0.35)';for(let y=0;y<h;y+=9)for(const d of[-0.035,0.035])x.fillRect((c+d-0.02)*w,y,0.04*w,3)}
  for(let i=0;i<1600;i++){const px=Math.random()*w,py=Math.random()*h;x.fillStyle='rgba(255,255,255,0.95)';x.fillRect(px,py,1.6,1.6);x.fillStyle='rgba(190,225,255,0.6)';x.fillRect(px-1.5,py+0.3,4.6,1)}
- specks(x,w,h,2500,['#9fb2c6','#ffffff'],0.45,3)},true):canvasTex(512,512,(x,w,h)=>{x.fillStyle='#e6edf3';x.fillRect(0,0,w,h);
+ specks(x,w,h,2500,['#9fb2c6','#ffffff'],0.45,3)},true),()=>canvasTex(512,512,(x,w,h)=>{x.fillStyle='#e6edf3';x.fillRect(0,0,w,h);
  specks(x,w,h,9000,['#d3dde7','#f7fafc','#c6d3df','#ffffff'],0.5,2.4);
  for(const c of[0.27,0.73]){const g=x.createLinearGradient((c-0.08)*w,0,(c+0.08)*w,0);g.addColorStop(0,'rgba(120,140,165,0)');g.addColorStop(0.5,'rgba(120,140,165,0.42)');g.addColorStop(1,'rgba(120,140,165,0)');x.fillStyle=g;x.fillRect((c-0.08)*w,0,0.16*w,h)}
- specks(x,w,h,1200,['#9fb2c6','#ffffff'],0.45,3)},true);
+ specks(x,w,h,1200,['#9fb2c6','#ffffff'],0.45,3)},true));
 const snowVergeTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#f3f7fa';x.fillRect(0,0,w,h);specks(x,w,h,8000,['#dfe8f0','#ffffff','#cfdbe6'],0.6,2.4)},true);
 // talud de la nieve: cara de roca oscura (se distingue de la nieve) y nieve encima
 const snowWallTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#6d7682';x.fillRect(0,0,w,h);specks(x,w,h,5000,['#5a626d','#7f8996','#4b525c'],0.6,3);
@@ -1934,12 +1940,14 @@ function useCircuit(force){const c=CIRCUITS[curIdx()];
  BESTKEY='rebufo.mejor.'+c.id;ghLoad();
  setTxt(elTrk,trackLabel());mapSize();toStart();lastPg=-1}
 useCircuit();
+// 5.17: aplicar los gráficos sin recargar: texturas, cielo, tu coche (y su fantasma) y el circuito
+function applyGfx(){GFXT.forEach(f=>f());skyMat.fragmentShader=skyFrag();skyMat.needsUpdate=true;setSkin(skinIdx);useCircuit(true)}
 // cuando llega la tipografía, se repintan los carteles con ella
 if(document.fonts&&document.fonts.load)document.fonts.load('800 80px "Saira Condensed"').then(()=>textTex.forEach(f=>f())).catch(()=>{});
 
 // contador de imágenes por segundo (se enciende en el menú de ajustes)
-const FPSKEY='rebufo.fps',elFps=$('fps');let fpsOn=false,fpsN=0,fpsT=0;
-function setFps(v){fpsOn=v;elFps.hidden=!v;store.set(FPSKEY,v?'1':'0');fpsN=fpsT=0;if(v)setTxt(elFps,'… FPS')}
+const FPSKEY='rebufo.fps',elFps=$('fps');let fpsOn=false,fpsN=0,fpsT=0,fpsC=0;
+function setFps(v){fpsOn=v;elFps.hidden=!v;store.set(FPSKEY,v?'1':'0');fpsN=fpsT=fpsC=0;if(v)setTxt(elFps,'… FPS')}
 setFps(store.get(FPSKEY)!=='0'); /* 5.14: visible de serie para probar los gráficos */
 
 let last=performance.now(),px=st.x,pz=st.z;
@@ -1960,11 +1968,12 @@ function tick(raw){
  if(RUN.fin){st.v*=Math.exp(-1.5*dt);RUN.finT-=dt;if(RUN.finT<=0){showResult();return}}
  if(deltaT>0){deltaT-=dt;if(deltaT<=0)elDelta.hidden=true}
  if(RUN.again>0&&RUN.kind==='entreno'&&!RUN.fin){RUN.again-=dt;if(RUN.again<=0){startRun('entreno',RUN.ctx);return}}
- physics(dt);T.sim+=dt;track(px,pz,dt);px=st.x;pz=st.z;place(dt);ghTick();
+ const c0=performance.now();physics(dt);T.sim+=dt;track(px,pz,dt);px=st.x;pz=st.z;place(dt);ghTick();
  setTxt(elTime,fmt(T.started?T.sim-T.lapStart:0));
  const pg=T.started?T.next:0;if(pg!==lastPg){lastPg=pg;elBar.style.width=pg/K*100+'%'}
  mapDot();skidFlush();renderer.render(scene,cam);
- if(fpsOn&&raw<1){fpsN++;fpsT+=raw;if(fpsT>=0.5){setTxt(elFps,Math.round(fpsN/fpsT)+' FPS · nitidez '+Math.round(PR/PR0*100)+' %');fpsN=fpsT=0}}}
+ // 5.17: también el tiempo que tarda el juego en calcular cada imagen (si es poco y los FPS no suben, el que no llega es la gráfica)
+ if(fpsOn&&raw<1){fpsN++;fpsT+=raw;fpsC+=performance.now()-c0;if(fpsT>=0.5){setTxt(elFps,Math.round(fpsN/fpsT)+' FPS · nitidez '+Math.round(PR/PR0*100)+' % · cálculo '+(fpsC/fpsN).toFixed(1).replace('.',',')+' ms');fpsN=fpsT=fpsC=0}}}
 function frame(now){tick((now-last)/1000);last=now;requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
@@ -2155,14 +2164,14 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
  // cámara
  // gráficos (5.14): cada mejora por separado, para ver en el móvil cuánto cuesta cada una
  {const gh=document.createElement('h3');gh.textContent='Gráficos';list.append(gh);
-  const gn=document.createElement('p');gn.className='gnote';gn.textContent='Enciende o apaga cada mejora y pulsa Aplicar (el juego se recarga). Mira los FPS en carrera.';list.append(gn);
+  const gn=document.createElement('p');gn.className='gnote';gn.textContent='Enciende o apaga cada mejora y pulsa Aplicar. Mira los FPS en carrera.';list.append(gn);
   const cur={...GFX};
   for(const[k,t]of GFXL){const l=document.createElement('label');l.className='tog';l.innerHTML=t+'<input type="checkbox">';const c=l.querySelector('input');c.dataset.g=k;c.checked=!!cur[k];
    c.addEventListener('change',()=>{cur[k]=c.checked?1:0;ap.disabled=GFXL.every(([q])=>!!cur[q]===!!GFX[q])});list.append(l)}
   const row=document.createElement('div');row.className='grow';
   const all=(v,txt)=>{const b=document.createElement('button');b.className='btn';b.textContent=txt;b.addEventListener('click',()=>{for(const[k]of GFXL)cur[k]=v;list.querySelectorAll('[data-g]').forEach(c=>{c.checked=!!v});ap.disabled=GFXL.every(([q])=>!!cur[q]===!!GFX[q])});return b};
   const ap=document.createElement('button');ap.className='btn main';ap.textContent='Aplicar';ap.disabled=true;
-  ap.addEventListener('click',()=>{const o={};for(const[k]of GFXL)o[k]=cur[k]?1:0;store.set(GFXK,JSON.stringify(o));store.set('rebufo.abrirAjustes','1');location.reload()});
+  ap.addEventListener('click',()=>{const o={};for(const[k]of GFXL){o[k]=cur[k]?1:0;GFX[k]=!!cur[k]}store.set(GFXK,JSON.stringify(o));ap.disabled=true;ap.textContent='Aplicando…';setTimeout(()=>{applyGfx();ap.textContent='Aplicado ✓';setTimeout(()=>{ap.textContent='Aplicar'},1500)},30)});
   row.append(all(1,'Todas'),all(0,'Ninguna'),ap);list.append(row)}
  const ch=document.createElement('h3');ch.textContent='Cámara';list.append(ch);
  const CS=[['near','Distancia parado',3,20,0.5,' m'],['far','Distancia a velocidad máxima',3,30,0.5,' m'],['h','Altura',1.5,8,0.1,' m'],['fov','Se abre la vista a tope',0,20,1,'°']];
