@@ -2296,7 +2296,7 @@ function srvMine(scope,r){let key,ci;if(scope==='g'){key=DAYK+r.k;ci=circuitOfDa
 const srvRows=(scope,k)=>{srvNeed(scope,k);const e=BC[scope+'|'+k];return e?e.rows:[]};
 // clasificación de una competición del servidor (mismo formato que la de ejemplo)
 function srvRank(c,k,ci,key,mine){const rows=srvRows(c.id,k),t=uid=>{const r=rows.find(x=>x.user_id===uid);return r&&r.best_ms!=null?r.best_ms/1000:null};
- const L=c.m.map(([n,col])=>({n,col,t:t(c.uids[n])}));L.push({n:myName(c),col:myCol(),t:mine===undefined?sData(key,ci).b:mine,me:true});return L.sort(byT)}
+ const L=c.m.map(([n,col])=>({n,col,t:t(c.uids[n])}));L.push({n:myName(c),col:myCol(c),t:mine===undefined?sData(key,ci).b:mine,me:true});return L.sort(byT)}
 // Global de verdad: todos los jugadores de ese día (o de los últimos 60 días en ese circuito)
 function srvGlob(days,ci){const me=SRV.user.id,best=new Map();
  for(const d of days)for(const r of srvRows('g',d))if(r.best_ms!=null&&r.user_id!==me){const o=best.get(r.user_id);if(!o||r.best_ms<o.ms)best.set(r.user_id,{n:r.name,ms:r.best_ms})}
@@ -2391,7 +2391,7 @@ function useRemoteProf(P){if(!P)return;store.set(PROFK,JSON.stringify(P.look||{}
 const saveProf=p=>{store.set(PROFK,JSON.stringify({col:p.col,col2:p.col2,hc:p.hc,hd:p.hd,vc:p.vc||0,num:p.num,since:p.since}));store.set(NAMEKEY,p.n)};
 const ACCK='rebufo.v4.cuenta',WHEREK='rebufo.v4.donde';
 const dotCol=c=>c==='#15171c'?'#3a3e48':c; // tu círculo en las listas (el negro no se vería)
-const myCol=()=>dotCol(profD().col);
+const myCol=c=>dotCol(c?myLook(c).col:profD().col);
 // en cada competición puedes llevar otro nombre y tu dorsal (se guarda con los cambios locales de la competición)
 const myName=c=>(c&&getMod(c.id).alias)||me();
 const myNum=c=>{const o=c?getMod(c.id):{};return o.num!=null?o.num:profD().num};
@@ -2426,9 +2426,9 @@ function rivalT(n,sk,p,seed,ci,live){let pp=p;
 const byT=(a,b)=>a.t==null?(b.t==null?0:1):b.t==null?-1:(a.t-b.t)||(a.me?-1:b.me?1:0);
 // clasificación de un día (temporada) o de una carrera (rápido); mine = tu tiempo si se quiere probar otro
 function dayRank(c,d,mine){if(c.srv&&srvOn())return srvRank(c,d,circuitOfDay(d),CK(c,d),mine);const ci=circuitOfDay(d),L=c.m.map(([n,col,sk,p])=>({n,col,t:rivalT(n,sk,p,d,ci,d===TODAY)}));
- L.push({n:myName(c),col:myCol(),t:mine===undefined?sData(CK(c,d),ci).b:mine,me:true});return L.sort(byT)}
+ L.push({n:myName(c),col:myCol(c),t:mine===undefined?sData(CK(c,d),ci).b:mine,me:true});return L.sort(byT)}
 function raceRank(c,r,mine){if(c.srv&&srvOn())return srvRank(c,r,c.circ[r],CK(c,'r'+r),mine);const ci=c.circ[r],L=c.m.map(([n,col,sk])=>({n,col,t:rivalT(n,sk,1,c.id+'r'+r,ci,false)}));
- L.push({n:myName(c),col:myCol(),t:mine===undefined?sData(CK(c,'r'+r),ci).b:mine,me:true});return L.sort(byT)}
+ L.push({n:myName(c),col:myCol(c),t:mine===undefined?sData(CK(c,'r'+r),ci).b:mine,me:true});return L.sort(byT)}
 const myPos=L=>{const i=L.findIndex(e=>e.me);return L[i].t==null?null:i+1};
 const PTS=[10,8,6,5,4,3,2,1];
 function ptsFrom(ranks,T){T=T||PTS;const S=new Map();
@@ -2466,7 +2466,7 @@ function trkPath(ci){if(TP[ci])return TP[ci];const op=CIRCUITS[ci].open,p=CIRCUI
 const trkSvg=(ci,col,sw,cls,st)=>{const t=trkPath(ci);return'<svg class="'+(cls||'')+'" style="'+(st||'')+'" viewBox="0 0 '+t.w+' '+t.h+'" aria-hidden="true"><path '+(cls==='draw'?'pathLength="1" ':'')+'d="'+t.d+'" fill="none" stroke="'+col+'" stroke-width="'+sw+'" stroke-linejoin="round"/></svg>'};
 const FLAME='<svg viewBox="0 0 24 24" fill="#ff7f11" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg>';
 const CUP='<svg viewBox="0 0 24 24" fill="none" stroke="#ffcf3f" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>';
-const avs=(c,sz)=>'<div class="avs">'+[[myName(c),myCol()]].concat(c.m).map(([n,col])=>'<span style="background:'+col+';color:'+fg(col)+(sz?';width:'+sz+'px;height:'+sz+'px':'')+'">'+esc(n[0].toUpperCase())+'</span>').join('')+'</div>';
+const avs=(c,sz)=>'<div class="avs">'+[[myName(c),myCol(c)]].concat(c.m).map(([n,col])=>'<span style="background:'+col+';color:'+fg(col)+(sz?';width:'+sz+'px;height:'+sz+'px':'')+'">'+esc(n[0].toUpperCase())+'</span>').join('')+'</div>';
 const DEMOTAG='<span class="demo">DEMO · datos de ejemplo</span>';
 const SIL=['M2 46 L2 38 L24 38 L26 42 L50 36 L62 32 L70 26 L80 25 L86 32 L98 33 L102 22 L118 20 L118 27 L110 27 L110 46 Z','M12 46 L18 26 L36 12 L84 12 L100 28 L110 34 L110 48 Z','M6 46 L8 34 L34 32 L44 14 L80 12 L84 14 L76 16 L92 30 L114 32 L114 46 Z'];
 
@@ -2705,7 +2705,7 @@ function chatSend(id){const c=COMPS().find(x=>x.id===id),e=$('chatIn');if(!c||!e
  if(c.m.length)setTimeout(()=>{const q=c.m[Math.floor(Math.random()*c.m.length)],L2=chatLog(c);L2.push({k:q[0],t:CHATR[Math.floor(Math.random()*CHATR.length)],ts:Date.now()});store.set(CHATK+c.id,JSON.stringify(L2.slice(-80)));
   if($('cmsgs')){rerender();chatEnd()}},1600)}
 function chatEnd(){const m=$('cmsgs');if(m)m.scrollTop=m.scrollHeight;const e=$('chatIn');if(e)e.focus({preventScroll:true})}
-function membersHTML(c){const L=[[ME,myName(c),myCol()]].concat(c.m.map(q=>[q[0],q[0],q[1]]));
+function membersHTML(c){const L=[[ME,myName(c),myCol(c)]].concat(c.m.map(q=>[q[0],q[0],q[1]]));
  return'<div class="mgrid">'+L.map(([k,n,col])=>{const S=memStats(c,k);
   return'<button class="mcard'+(k===ME?' me':'')+'" style="--c:'+col+'" data-a="mem" data-v="'+esc(k)+'"><span class="mav" style="background:'+col+';color:'+fg(col)+'">'+esc(n[0].toUpperCase())+'</span>'+
   '<span class="mi"><b>'+esc(n)+tags(c,k)+(k===ME?duo(myLook(c).col,myLook(c).col2,18):duo(rivCols(c)[k][0],rivCols(c)[k][1],18))+dorsal(k===ME?myNum(c):rivNum(c,k),1)+'</b><span class="sts">'+statChips(c,S)+'</span></span></button>'}).join('')+'</div>'+
@@ -2726,7 +2726,7 @@ function historyHTML(c){const cur=seasonOf(c,VIEW.day),k=sub.hs;
  return'<button class="lnk" data-a="hs" data-v="">‹ Temporadas</button><p class="k y" style="margin:0 2px">Temporada '+k+(k===cur?' · en curso':' · clasificación final')+'</p>'+seasonHead(c,k)+(k<cur?'<button class="b2 sm" style="align-self:flex-start" data-a="podhist" data-v="'+k+'">Ver podio y resumen</button>':'')+
   P.map((e,i)=>row(i+1,e,'<span class="t">'+e.pts+'</span><span class="r no" style="width:auto">pts</span>','<small>'+e.days+(e.days===1?' día':' días')+'</small>')).join('')+
   '<p class="k" style="margin:6px 2px 0">Carreras</p>'+days}
-function sheetHTML(c,k){const isMe=k===ME,q=c.m.find(x=>x[0]===k);if(!isMe&&!q)return'';const n=isMe?myName(c):k,col=isMe?myCol():q[1],S=memStats(c,k),iA=isAdm(c,ME);
+function sheetHTML(c,k){const isMe=k===ME,q=c.m.find(x=>x[0]===k);if(!isMe&&!q)return'';const n=isMe?myName(c):k,col=isMe?myCol(c):q[1],S=memStats(c,k),iA=isAdm(c,ME);
  const pos=c.type==='rapido'?champPts(c,Math.min(raceIdx(c),c.races-1)):seasonPts(c),pi=pos?pos.findIndex(e=>isMe?e.me:(!e.me&&e.n===k)):-1;
  const opts=[];
  if(iA&&!isMe&&!isAdm(c,k))opts.push('<button data-a="mkadm" data-v="'+esc(k)+'">♛ Hacer admin</button>');
