@@ -2930,7 +2930,7 @@ function setZurdo(v){document.body.classList.toggle('zurdo',v);store.set(ZURK,v?
   const ag=mk('s_ag','Acelerador automático: el coche acelera solo y tú solo frenas');ag.checked=AUTOGAS;ag.addEventListener('change',()=>setAutoGas(ag.checked))}
  const z=mk('s_zurdo','Para zurdos: gas y freno a la izquierda, giro a la derecha');z.checked=store.get(ZURK)==='1';z.addEventListener('change',()=>setZurdo(z.checked));
  const h2=document.createElement('h3');h2.textContent=SRV?'Cuenta':'Cuenta (demo)';list.append(h2);
- if(SRV){const q=document.createElement('p');q.className='cnote';q.id='s_acc';q.textContent=store.get(ACCK)||'';list.append(q)}
+ if(SRV){const q=document.createElement('p');q.className='cnote';q.id='s_acc';q.textContent=(SRV.user&&SRV.user.email)||store.get(ACCK)||'';list.append(q)}
  const b=document.createElement('button');b.className='btn';b.style.width='100%';b.textContent='Cerrar sesión y volver a la bienvenida';list.append(b);
  b.addEventListener('click',()=>{if(SRV){srvSignOut();try{localStorage.removeItem('rebufo.srv.comps')}catch(_){}}try{localStorage.removeItem(ACCK)}catch(_){}parkPanel();show('bienvenida',null,'l')})}
 if(store.get(ECOK)==='1')setEco(true);
@@ -2978,7 +2978,7 @@ scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.d
      let P=null;try{P=await srvLoadProfile()}catch(e){}
      try{await srvSync()}catch(e){}
      if(P){useRemoteProf(P);toast('Hola de nuevo, '+me());goHome()}
-     else{try{localStorage.removeItem(PROFK)}catch(e){}toast(arg==='new'?'Cuenta creada. Ahora, tu piloto':'Crea tu piloto',2500);show('editor',true)}
+     else{try{localStorage.removeItem(PROFK);localStorage.removeItem(NAMEKEY)}catch(e){}toast(arg==='new'?'Cuenta creada. Ahora, tu piloto':'Crea tu piloto',2500);show('editor',true)}
     }catch(e){toast(srvErr(e),3500);btn.disabled=false;btn.textContent=lbl}})();return}
   store.set(ACCK,m);if(arg==='new'||!prof()){toast(arg==='new'?'Cuenta creada (demo)':'Demo: tu piloto se recuperará cuando haya servidor',3000);show('editor',true)}else{toast('Hola de nuevo, '+me());goHome()}}
  else if(a==='edit'){sub.pd=profD();show('editor')}
@@ -3152,7 +3152,7 @@ const startS=!store.get(ACCK)?'welcome':!prof()?'editor':'home',firstTime=startS
 if(startS==='welcome')show('bienvenida',null,'none');else if(startS==='editor')show('editor',true,'none');else goHome('none');
 // con servidor: si la sesión ha caducado, a la bienvenida; si sigue, se trae el piloto guardado allí
 if(SRV&&startS!=='welcome')srvSession().then(u=>{if(!u){try{localStorage.removeItem(ACCK)}catch(e){}if(cur!=='carrera')show('bienvenida',null,'none');return}
- const a=$('s_acc');if(a)a.textContent=u.email||'';
+ if(u.email)store.set(ACCK,u.email);const a=$('s_acc');if(a)a.textContent=u.email||'';
  srvRefresh(true);
  srvLoadProfile().then(P=>{if(P){useRemoteProf(P);if(!sub.pd&&cur!=='carrera')rerender()}else if(prof())srvSaveProfile(profD()).catch(()=>{})}).catch(()=>{})}).catch(()=>{});
 if(startS==='home'&&store.get('rebufo.abrirAjustes')==='1'){store.set('rebufo.abrirAjustes','0');show('ajustes',undefined,'none');setTimeout(()=>{const g=[...document.querySelectorAll('#list h3')].find(h=>h.textContent==='Gráficos');if(g)g.scrollIntoView({block:'start'})},300)}
