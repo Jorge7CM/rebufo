@@ -1,0 +1,76 @@
+# Compila la app Android de pruebas (APK) y la deja en la página de descargas del repositorio.
+# Se lanza sola cuando cambia algo en app/ o se puede lanzar a mano desde la pestaña Actions.
+name: App Android (APK de pruebas)
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - '.github/workflows/app-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar el proyecto Android
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: Compilar APK
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Preparar archivo
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk ../Rebufo.apk
+          ls -la ../Rebufo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rebufo-apk
+          path: Rebufo.apk
+          retention-days: 14
+
+      - name: Subir a la página de descargas (app-pruebas)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="APK de pruebas para Android. Carga el juego desde https://jorge7cm.github.io/rebufo/ · compilado del commit ${GITHUB_SHA::7} ($(date -u +%F' '%H:%M) UTC)."
+          if gh release view app-pruebas >/dev/null 2>&1; then
+            gh release edit app-pruebas --notes "$NOTES"
+          else
+            gh release create app-pruebas --prerelease --target "$GITHUB_SHA" --title "Rebufo · app de pruebas" --notes "$NOTES"
+          fi
+          gh release upload app-pruebas Rebufo.apk --clobber
