@@ -2386,7 +2386,7 @@ setInterval(()=>{if(document.hidden||!srvOn()||!$('cmsgs')||cur!=='comp')return;
 
 // CUENTA DE DESARROLLADOR: solo ella ve las herramientas de pruebas (lo marca profiles.is_dev en Supabase)
 const DEVK='rebufo.dev';
-{const st=document.createElement('style');st.textContent='body:not(.dev) .devx{display:none!important}';document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent='body:not(.dev) .devx{display:none!important}#bestWho{display:block;max-width:8.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud #spd{flex:none;padding-right:4px}#hud{box-sizing:border-box}';document.head.appendChild(st)}
 // los FPS: el desarrollador los ve de serie; los demás, solo si los encienden en Ajustes → Pantalla
 function setDev(v){document.body.classList.toggle('dev',!!v);store.set(DEVK,v?'1':'0');
  if(!v&&store.get('rebufo.fpsElegido')!=='1'){setFps(false);const b=document.getElementById('s_fps');if(b)b.checked=false}}
@@ -2399,9 +2399,11 @@ function srvTop(x){try{let o=null;
  if(x.comp){if(!x.comp.srv)return null;const L=(x.race!=null?raceRank(x.comp,x.race):dayRank(x.comp,VIEW.day)).filter(e=>!e.me&&e.t!=null).sort((a,b)=>a.t-b.t);if(L[0])o={t:L[0].t,n:L[0].n,col:L[0].col}}
  else{const g=srvGDay(VIEW.day);if(g.top[0])o={t:g.top[0].t,n:g.top[0].n}}
  return o}catch(e){return null}}
-function srvHud(){try{if(!srvOn()||!RUN.ctx)return false}catch(e){return false}const tp=RUN.top,me=T.best,e=$('best');
- if(tp&&(me==null||tp.t<me-0.0005)){e.innerHTML=fmt(tp.t)+'<small style="display:block;font-weight:600;opacity:.8;font-size:11px;line-height:1.1">'+esc(tp.n)+'</small>';return true}
- e.innerHTML=fmt(me)+(me!=null&&tp?'<small style="display:block;font-weight:600;opacity:.8;font-size:11px;line-height:1.1">tú</small>':'');return true}
+function srvHud(){try{if(!srvOn()||!RUN.ctx)return false}catch(e){return false}const tp=RUN.top,me=T.best,e=$('best'),lb=$('bestRow').firstChild;
+ const top=tp&&(me==null||tp.t<me-0.0005),who=top?tp.n:(me!=null&&tp?'tú':'');
+ // dos líneas como siempre: arriba «Mejor · nombre», abajo el tiempo (así cabe en la barra)
+ let sp=$('bestWho');if(!sp&&lb&&lb.nodeType===3){sp=document.createElement('span');sp.id='bestWho';lb.replaceWith(sp)}
+ if(sp)sp.textContent=who?'Mejor · '+who:'Mejor';e.textContent=fmt(top?tp.t:me);return true}
 
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
