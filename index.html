@@ -1824,7 +1824,7 @@ const RUN={mode:'boot',kind:null,fin:false,finT:0,counted:false,cd:0,refS:null,t
 const inp={up:false,down:false,left:false,right:false,sx:null}; // lo que pulsa el jugador (keys = lo que llega al coche)
 const fmt=t=>{if(t==null)return'-:--,---';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(3).replace('.',',')};
 const T={sim:0,started:false,lapStart:0,next:0,lap:1,best:null,idx:0,wrongT:0};
-const hudBest=()=>{$('best').textContent=fmt(T.best)};
+const hudBest=()=>{if(typeof srvHud==='function'&&srvHud())return;$('best').textContent=fmt(T.best)};
 let banT=0;
 function banner(t,s,cls,keep){$('banT').textContent=t;$('banT').className=cls||'';$('banS').innerHTML=s;$('banner').classList.add('on');clearTimeout(banT);if(!keep)banT=setTimeout(()=>$('banner').classList.remove('on'),2800)}
 function toStart(){
@@ -2393,6 +2393,15 @@ function setDev(v){document.body.classList.toggle('dev',!!v);store.set(DEVK,v?'1
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='s_fps')store.set('rebufo.fpsElegido','1')},true);
 setDev(!SRV||store.get(DEVK)==='1');
 function srvDev(){if(!srvOn())return;SRV.sb.from('profiles').select('is_dev').eq('id',SRV.user.id).maybeSingle().then(({data,error})=>{if(!error)setDev(!!(data&&data.is_dev))},()=>{})}
+
+// «Mejor» de la barra de arriba en carrera: el mejor tiempo de todos (competición o Global), con su nombre
+function srvTop(x){try{let o=null;
+ if(x.comp){if(!x.comp.srv)return null;const L=(x.race!=null?raceRank(x.comp,x.race):dayRank(x.comp,VIEW.day)).filter(e=>!e.me&&e.t!=null).sort((a,b)=>a.t-b.t);if(L[0])o={t:L[0].t,n:L[0].n,col:L[0].col}}
+ else{const g=srvGDay(VIEW.day);if(g.top[0])o={t:g.top[0].t,n:g.top[0].n}}
+ return o}catch(e){return null}}
+function srvHud(){try{if(!srvOn()||!RUN.ctx)return false}catch(e){return false}const tp=RUN.top,me=T.best,e=$('best');
+ if(tp&&(me==null||tp.t<me-0.0005)){e.innerHTML=fmt(tp.t)+' <small style="font-weight:600;opacity:.8">'+esc(tp.n)+'</small>';return true}
+ e.innerHTML=fmt(me)+(me!=null&&tp?' <small style="font-weight:600;opacity:.8">tú</small>':'');return true}
 
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
@@ -3112,7 +3121,7 @@ function startRun(kind,x){x=x||ctxG();{const L=myLook(x.comp);setLook(L.col,L.nu
  const where=x.comp?esc(x.comp.name)+(x.race!=null?' · carrera '+(x.race+1):''):'Global';
  $('cdL').innerHTML=where+' · '+esc(TRACK.name)+' · <b>'+(kind==='oficial'?'intento '+RUN.att+' de '+x.att:'entreno, no cuenta')+'</b>';
  $('cdR').innerHTML='A batir: <b>'+fmt(T.best)+'</b>';$('cdR').hidden=T.best==null||srvOn();
- ghLoad();rgClear();if(srvOn())srvGhost(x);RUN.cd=3.3;RUN.go=0;elCd.hidden=false;setMode('count');mapSize();countStep(0)} // el minimapa se mide ya visible (oculto mide 0)
+ ghLoad();RUN.top=srvOn()?srvTop(x):null;hudBest();rgClear();if(srvOn())srvGhost(x);RUN.cd=3.3;RUN.go=0;elCd.hidden=false;setMode('count');mapSize();countStep(0)} // el minimapa se mide ya visible (oculto mide 0)
 function countStep(dt){RUN.cd-=dt;const L=document.querySelectorAll('#lights i');
  if(RUN.cd>0){const n=Math.ceil(RUN.cd/1.1);setTxt($('cdN'),String(n));L.forEach((l,i)=>l.className=i<4-n?'r':'')}
  else{L.forEach(l=>l.className='g');setTxt($('cdN'),'¡YA!');setMode('race');elCd.hidden=false;
