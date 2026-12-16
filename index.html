@@ -2046,7 +2046,7 @@ const maxAtt=()=>Math.max(1,Math.min(10,+store.get(ATTKEY)||5));
   '<div class="row"><label for="s_att">Intentos al día (global)<output id="o_att"></output></label><input type="range" id="s_att" min="1" max="10" step="1"></div>'+
   '<div class="trkBtns"><button class="btn" id="attBack">Devolver intentos y entreno</button><button class="btn" id="dayClear">Borrar mis tiempos del día</button></div>'+
   '<div class="trkBtns" style="margin-top:6px"><button class="btn" id="demoBack">Recuperar competiciones de ejemplo</button></div>'+
-  '<label class="trkSel" for="nameIn">Tu nombre<input id="nameIn" maxlength="16" autocomplete="off"></label>'+
+  '<label class="trkSel" for="nameIn">Tu nombre<input id="nameIn" maxlength="10" autocomplete="off"></label>'+
   '<small>Mover el día sirve para probar circuitos e intentos sin esperar a mañana. Al recargar vuelve a hoy.</small>';
  list.prepend(box);
  const sel=$('trkSel');
@@ -2230,7 +2230,7 @@ async function rpc(fn,args){const{data,error}=await SRV.sb.rpc(fn,args);if(error
 function freeLook(taken){const p=profD(),nums=new Set(taken.map(q=>q.num)),pairs=new Set(taken.map(q=>q.col1+q.col2)),names=new Set(taken.map(q=>q.alias.toLowerCase()));
  let n=p.num;for(let i=0;i<99&&nums.has(n);i++)n=n%99+1;
  let a=p.col,b=p.col2;if(pairs.has(a+b)){outer:for(const x of [a].concat(PCOLS))for(const y of PCOLS)if(x!==y&&!pairs.has(x+y)){a=x;b=y;break outer}}
- let nm=me().slice(0,16);for(let i=2;names.has(nm.toLowerCase());i++)nm=me().slice(0,13)+' '+i;
+ let nm=me().slice(0,10);for(let i=2;names.has(nm.toLowerCase());i++)nm=me().slice(0,8)+' '+i;
  return{alias:nm,num:n,col1:a,col2:b}}
 function srvPreview(code){sub.jprev=null;sub.jbusy=true;rerender();
  rpc('comp_preview',{p_code:code}).then(d=>{sub.jbusy=false;const c=d&&d[0];if(!c){toast('No existe ninguna competición con ese código');rerender();return}
@@ -2245,7 +2245,7 @@ function srvAct(a,v,b){if(!srvOn())return false;
  if(a==='go'&&v==='inicio'){srvRefresh();return false}
  if(a==='create'){const nm=($('ncName').value||'').trim();if(!nm){toast('Ponle un nombre');$('ncName').focus();return true}
   const cols=['#ff7f11','#7a5cff','#0f9b8e','#2f6fe0','#d7172f'],ty=sub.ty||'temporada',L=freeLook([]),races=sub.races||5;busy();
-  rpc('create_competition',{p_name:nm.slice(0,22),p_col:cols[srvComps().length%cols.length],p_type:ty,p_how:'puntos',
+  rpc('create_competition',{p_name:nm.slice(0,10),p_col:cols[srvComps().length%cols.length],p_type:ty,p_how:'puntos',
     p_train:sub.tr!=null?sub.tr:(ty==='rapido'?2:3),p_att:sub.at||(ty==='rapido'?3:5),p_slen:sub.slen||14,
     p_races:ty==='rapido'?races:null,p_circ:ty==='rapido'?pickCirc(String(Date.now()),races):null,p_alias:L.alias,p_num:L.num,p_col1:L.col1,p_col2:L.col2})
    .then(c=>srvSync().then(()=>{toast('Competición creada. Su código: '+c.code,3500);sub.race=null;goComp(c.id,true)}))
@@ -2262,7 +2262,7 @@ function srvAct(a,v,b){if(!srvOn())return false;
   if(navigator.share)navigator.share({title:'Rebufo',text:txt}).catch(()=>{});
   else(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Invitación copiada: código '+c.code,3500),()=>toast('Código: '+c.code,5000));
   return true}
- if(a==='alsave'){keepAlias();const nm=(sub.anm||'').trim();if(!nm){toast('Escribe un nombre');return true}
+ if(a==='alsave'){keepAlias();const nm=(sub.anm||'').trim().slice(0,10);if(!nm){toast('Escribe un nombre');return true}
   const t=takenBy(c,sub.anum);if(t){toast('El '+pad2(sub.anum)+' ya lo lleva '+t);return true}
   const ct=comboBy(c,sub.acol,sub.acol2);if(ct){toast('Esos colores ya los lleva '+ct);return true}
   if(c.m.some(q=>q[0].toLowerCase()===nm.toLowerCase())){toast('Ese nombre ya lo lleva otro');return true}busy();
@@ -2400,8 +2400,8 @@ function srvTop(x){try{let o=null;
  else{const g=srvGDay(VIEW.day);if(g.top[0])o={t:g.top[0].t,n:g.top[0].n}}
  return o}catch(e){return null}}
 function srvHud(){try{if(!srvOn()||!RUN.ctx)return false}catch(e){return false}const tp=RUN.top,me=T.best,e=$('best');
- if(tp&&(me==null||tp.t<me-0.0005)){e.innerHTML=fmt(tp.t)+' <small style="font-weight:600;opacity:.8">'+esc(tp.n)+'</small>';return true}
- e.innerHTML=fmt(me)+(me!=null&&tp?' <small style="font-weight:600;opacity:.8">tú</small>':'');return true}
+ if(tp&&(me==null||tp.t<me-0.0005)){e.innerHTML=fmt(tp.t)+'<small style="display:block;font-weight:600;opacity:.8;font-size:11px;line-height:1.1">'+esc(tp.n)+'</small>';return true}
+ e.innerHTML=fmt(me)+(me!=null&&tp?'<small style="display:block;font-weight:600;opacity:.8;font-size:11px;line-height:1.1">tú</small>':'');return true}
 
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
@@ -2651,7 +2651,7 @@ nueva(){const ty=sub.ty||'temporada',how=sub.how||'puntos',races=sub.races||5,tr
  const step=(k,v,lbl,min,max)=>'<div class="stp"><span class="k">'+lbl+'</span><div><button data-a="step" data-v="'+k+',-1" '+(v<=min?'disabled':'')+'>−</button><b>'+(k==='tr'?(v?v+' min':'sin entreno'):v)+'</b><button data-a="step" data-v="'+k+',1" '+(v>=max?'disabled':'')+'>+</button></div></div>';
  return'<div class="col" style="flex:1.15">'+
  '<button class="lnk" data-a="go" data-v="inicio">‹ Competiciones</button><h1 class="ttl">Nueva competición</h1>'+
- '<label class="fld"><span class="k">Nombre</span><input id="ncName" maxlength="22" placeholder="Por ejemplo: Oficina" value="'+esc(sub.nm||'')+'"></label>'+
+ '<label class="fld"><span class="k">Nombre</span><input id="ncName" maxlength="10" placeholder="Por ejemplo: Oficina" value="'+esc(sub.nm||'')+'"></label>'+
  '<div style="display:flex;gap:8px"><button class="opt'+(ty==='temporada'?' on':'')+'" style="flex:1" data-a="ty" data-v="temporada"><i></i><span>Temporada completa<small>Un circuito por día</small></span></button>'+
  '<button class="opt'+(ty==='rapido'?' on':'')+'" style="flex:1" data-a="ty" data-v="rapido"><i></i><span>Campeonato rápido<small>Para una tarde juntos</small></span></button></div>'+
  (ty==='rapido'?'<div class="stp"><span class="k">Carreras</span><div class="seg">'+[3,5,10].map(n=>'<button data-a="races" data-v="'+n+'" class="'+(n===races?'on':'')+'">'+n+'</button>').join('')+'</div></div>':
@@ -2702,7 +2702,7 @@ editor(first){const p=sub.pd||(sub.pd=Object.assign(profD(),first&&!store.get(NA
  const sw=(k,v,no)=>'<div class="sw">'+PCOLS.map(c=>'<button data-a="'+k+'" data-v="'+c+'" class="'+(c===v?'on':'')+'" style="background:'+c+'" aria-label="color"'+(c===no?' disabled':'')+'></button>').join('')+'</div>';
  return'<section class="gwin">'+(first?'<p class="k">Bienvenido a</p><h1 class="ttl">REBUFO</h1>':'<p class="k">Tu piloto</p>')+'</section>'+
  '<div class="col gside ed">'+(first?'<h1 class="ttl">Crea tu piloto</h1>':'<button class="lnk" data-a="edback">‹ Perfil</button>')+
- '<label class="fld"><span class="k">Tu nombre</span><input id="edName" maxlength="16" autocomplete="off" placeholder="Cómo quieres que te vean" value="'+esc(p.n)+'"></label>'+
+ '<label class="fld"><span class="k">Tu nombre</span><input id="edName" maxlength="10" autocomplete="off" placeholder="Cómo quieres que te vean" value="'+esc(p.n)+'"></label>'+
  '<p class="note">Es tu nombre en el ranking global. En cada competición podrás llevar otro.</p>'+
  '<span class="k">Color principal de tus coches</span>'+sw('pcol',p.col)+
  '<span class="k">Segundo color (alerones, pontones, techo y franjas)</span>'+sw('pcol2',p.col2,p.col)+
@@ -2861,7 +2861,7 @@ function rulesHTML(c){const fast=c.type==='rapido',cr=c.admins[0],crN=cr===ME?my
 function aliasHTML(c){const t=takenBy(c,sub.anum),first=!getMod(c.id).alias,ct=comboBy(c,sub.acol,sub.acol2),R=rivCols(c);
  const sw=(k,v,fn)=>'<div class="sw">'+PCOLS.map(x=>{const by=fn?fn(x):null;return'<button data-a="'+k+'" data-v="'+x+'" class="'+(x===v?'on':'')+(by?' tk':'')+'" style="background:'+x+'" aria-label="color"'+(by?' title="Lo lleva '+esc(by)+'" disabled':'')+'></button>'}).join('')+'</div>';
  return'<div class="shbg"'+(first?'':' data-a="alx"')+'></div><div class="sheet"><div class="col" style="flex:1.2"><p class="k y">'+esc(c.name)+'</p><h2>Elige tu coche</h2>'+
- '<label class="fld"><span class="k">Nombre</span><input id="alName" maxlength="16" autocomplete="off" value="'+esc(sub.anm||'')+'"></label>'+
+ '<label class="fld"><span class="k">Nombre</span><input id="alName" maxlength="10" autocomplete="off" value="'+esc(sub.anm||'')+'"></label>'+
  '<span class="k">Color principal</span>'+sw('acol',sub.acol)+
  '<span class="k">Segundo color</span>'+sw('acol2',sub.acol2,x=>x===sub.acol?'tu color principal':comboBy(c,sub.acol,x))+
  '<p class="note">Nadie puede llevar tus mismos dos colores ni tu número. Los tachados ya los lleva alguien.</p></div>'+
@@ -3011,7 +3011,7 @@ scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.d
  else if(a==='alsave'){keepAlias();const c=COMPS().find(x=>x.id===arg),nm=(sub.anm||'').trim();if(!nm){toast('Escribe un nombre');return}
   const t=takenBy(c,sub.anum);if(t){toast('El '+pad2(sub.anum)+' ya lo lleva '+t);return}
   const ct=comboBy(c,sub.acol,sub.acol2);if(ct){toast('Esos colores ya los lleva '+ct);return}
-  const o=getMod(c.id);o.alias=nm.slice(0,16);o.num=sub.anum;o.col=sub.acol;o.col2=sub.acol2;setMod(c.id,o);sub.alias=false;toast('Guardado: '+o.alias+', número '+pad2(o.num));
+  const o=getMod(c.id);o.alias=nm.slice(0,10);o.num=sub.anum;o.col=sub.acol;o.col2=sub.acol2;setMod(c.id,o);sub.alias=false;toast('Guardado: '+o.alias+', número '+pad2(o.num));
   const d=podiumDue(c);if(d!=null){sub.pod={s:d,step:0};rerender();confetti(60)}else rerender()}
  else if(a==='podnext'){sub.pod.step=1;rerender()}
  else if(a==='podclose'){const c=COMPS().find(x=>x.id===arg);podSeen(c,sub.pod.s);sub.pod=null;rerender()}
@@ -3043,7 +3043,7 @@ scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.d
  else if(a==='pcol'||a==='pcol2'||a==='phc'||a==='phd'||a==='pnum'||a==='pvc'){keepEd();const p=sub.pd;if(a==='pcol'){p.col=v;if(p.col2===v)p.col2=col2Def(v)}else if(a==='pcol2')p.col2=v;else if(a==='phc')p.hc=v;else if(a==='phd')p.hd=+v;else if(a==='pvc')p.vc=+v;else p.num=((p.num-1+(+v))%99+99)%99+1;
   buildPilot(p);setLook(p.col,p.num,p.col2);if(a!=='pnum')gHop=0.7;rerender()}
  else if(a==='edsave'){keepEd();const p=sub.pd,nm=(p.n||'').trim();if(!nm){toast('Escribe tu nombre');$('edName').focus();return}
-  p.n=nm.slice(0,16);const first=!prof();saveProf(p);sub.pd=null;buildPilot();
+  p.n=nm.slice(0,10);const first=!prof();saveProf(p);sub.pd=null;buildPilot();
   if(SRV&&SRV.user)srvSaveProfile(p).catch(e=>toast('No se pudo guardar en el servidor: '+srvErr(e),3500));
   if(first){const inv=!!sub.invite;goHome();if(!inv)newCircuit(false)}else{toast('Guardado');show('perfil',undefined,'l')}}
  else if(a==='ctab'){sub.ctab=+v;sub.hs=null;sub.conf=null;rerender();const m=$('cmsgs');if(m)m.scrollTop=m.scrollHeight}
@@ -3059,7 +3059,7 @@ scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.d
   sub[k]=Math.max(k==='tr'?0:1,Math.min(10,(sub[k]!=null?sub[k]:def[k])+(+d)));rerender()}
  else if(a==='create'){const nm=($('ncName').value||'').trim();if(!nm){toast('Ponle un nombre');$('ncName').focus();return}
   const L=myComps(),cols=['#ff7f11','#7a5cff','#0f9b8e','#2f6fe0','#d7172f'],ty=sub.ty||'temporada',id='u'+Date.now().toString(36);
-  const c={id,name:nm.slice(0,22),col:cols[L.length%cols.length],type:ty,how:sub.how||'puntos',train:sub.tr!=null?sub.tr:(ty==='rapido'?2:3),att:sub.at||(ty==='rapido'?3:5),
+  const c={id,name:nm.slice(0,10),col:cols[L.length%cols.length],type:ty,how:sub.how||'puntos',train:sub.tr!=null?sub.tr:(ty==='rapido'?2:3),att:sub.at||(ty==='rapido'?3:5),
    created:TODAY,start:TODAY,slen:sub.slen||14,code:'RBF-'+Math.random().toString(36).slice(2,5).toUpperCase(),m:BOTS.slice(0,3).map(q=>q.slice())};
   if(ty==='rapido'){c.races=sub.races||5;c.circ=pickCirc(c.code,c.races);c.m.forEach(q=>q[3]=1)}
   L.push(c);store.set(COMPK,JSON.stringify(L));toast('Competición creada');sub.ctab=0;sub.race=null;{const cc=COMPS().find(x=>x.id===c.id);if(cc)openFlow(cc)}show('comp',c.id)} // el creador también elige nombre, colores y número
