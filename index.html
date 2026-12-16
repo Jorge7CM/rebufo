@@ -2272,6 +2272,45 @@ function srvInvite(code,dir){sub.jcode=code;sub.jprev=null;sub.jbusy=true;show('
    sub.invite=code;sub.jbusy=false;try{localStorage.removeItem(ACCK)}catch(e){}show('bienvenida',null,'none')})
   .catch(()=>{sub.jbusy=false;toast('No hay conexión con el servidor');rerender()})}
 
+// ===== PASO 5: intentos y tiempos en el servidor; clasificaciones con los tiempos de todos =====
+// «casilla» de una carrera: Global ('g' + día) o competición del servidor (id + día, o id + número de carrera)
+const slotOf=x=>{if(!srvOn()||!x)return null;if(x.comp&&!x.comp.srv)return null;if(x.race==null&&VIEW.day!==TODAY)return null;
+ return{scope:x.comp?x.comp.id:'g',k:x.race!=null?x.race:VIEW.day}};
+const BC={},BQ={};let bqT=0;
+// pide al servidor (agrupando) las clasificaciones que falten o estén viejas (30 s)
+function srvNeed(scope,k){const e=BC[scope+'|'+k];if(e&&Date.now()-e.at<30e3)return;if(e&&e.q)return;
+ const q=BQ[scope]||(BQ[scope]={a:k,b:k});q.a=Math.min(q.a,k);q.b=Math.max(q.b,k);if(!bqT)bqT=setTimeout(srvFlush,0)}
+function srvFlush(){bqT=0;const L=Object.entries(BQ);for(const k in BQ)delete BQ[k];
+ for(const[scope,{a,b}]of L){for(let k=a;k<=b;k++){const e=BC[scope+'|'+k]||(BC[scope+'|'+k]={rows:[],at:0});e.q=1}
+  const parts=[];for(let s=a;s<=b;s+=60)parts.push([s,Math.min(b,s+59)]);
+  Promise.all(parts.map(([f,t])=>rpc('board',{p_scope:scope,p_from:f,p_to:t}))).then(R=>{const rows=[].concat(...R),now=Date.now(),me=SRV.user.id;
+    for(let k=a;k<=b;k++)BC[scope+'|'+k]={rows:[],at:now};
+    for(const r of rows){BC[scope+'|'+r.k].rows.push(r);if(r.user_id===me)srvMine(scope,r)}
+    if(RUN.mode==='menu'||RUN.mode==='garage'){if(!sub.alias&&!document.querySelector('#dlg'))rerender()}})
+   .catch(()=>{for(let k=a;k<=b;k++){const e=BC[scope+'|'+k];if(e){e.q=0;e.at=Date.now()-20e3}}})}}
+// lo que dice el servidor de ti manda: intentos gastados y mejor vuelta
+function srvMine(scope,r){let key,ci;if(scope==='g'){key=DAYK+r.k;ci=circuitOfDay(r.k)}else{const c=srvComps().find(x=>x.id===scope);if(!c)return;
+  if(c.type==='rapido'){key=CK(c,'r'+r.k);ci=c.circ[r.k]}else{key=CK(c,r.k);ci=circuitOfDay(r.k)}}
+ const D=sData(key,ci);let ch=false;if(r.used>D.u){D.u=r.used;ch=true}const b=r.best_ms!=null?r.best_ms/1000:null;
+ if(b!=null&&(D.b==null||b<D.b-0.0005)){D.b=b;ch=true}if(ch)sSave(key,D)}
+const srvRows=(scope,k)=>{srvNeed(scope,k);const e=BC[scope+'|'+k];return e?e.rows:[]};
+// clasificación de una competición del servidor (mismo formato que la de ejemplo)
+function srvRank(c,k,ci,key,mine){const rows=srvRows(c.id,k),t=uid=>{const r=rows.find(x=>x.user_id===uid);return r&&r.best_ms!=null?r.best_ms/1000:null};
+ const L=c.m.map(([n,col])=>({n,col,t:t(c.uids[n])}));L.push({n:myName(c),col:myCol(),t:mine===undefined?sData(key,ci).b:mine,me:true});return L.sort(byT)}
+// Global de verdad: todos los jugadores de ese día (o de los últimos 60 días en ese circuito)
+function srvGlob(days,ci){const me=SRV.user.id,best=new Map();
+ for(const d of days)for(const r of srvRows('g',d))if(r.best_ms!=null&&r.user_id!==me){const o=best.get(r.user_id);if(!o||r.best_ms<o.ms)best.set(r.user_id,{n:r.name,ms:r.best_ms})}
+ const top=[...best.values()].map(o=>({n:o.n,t:o.ms/1000})).sort((a,b)=>a.t-b.t);return{R:REF(ci),np:top.length+1,top,real:1}}
+const srvGDay=d=>srvGlob([d],circuitOfDay(d));
+function srvGAll(ci){const D=[];for(let d=TODAY;d>TODAY-60;d--)if(circuitOfDay(d)===ci)D.push(d);return srvGlob(D,ci)}
+// al ponerse en verde: el intento se apunta en el servidor; al cruzar la meta, el tiempo
+function srvStart(x){const s=slotOf(x);if(!s){RUN.ap=null;return}
+ RUN.ap=rpc('start_attempt',{p_scope:s.scope,p_k:s.k,p_ci:x.ci}).then(id=>({id,s})).catch(e=>{toast('Este intento no cuenta: '+srvMsg(e),4000);return null})}
+function srvFinish(lap,spl){const p=RUN.ap;RUN.ap=null;if(!p)return;
+ p.then(a=>{if(!a)return;return rpc('finish_attempt',{p_id:a.id,p_time_ms:lap==null?null:Math.round(lap*1000),p_splits:spl&&spl.length?spl.map(v=>Math.round(v*1000)):null,p_ghost:null})
+   .then(()=>{const e=BC[a.s.scope+'|'+a.s.k];if(e)e.at=0;srvNeed(a.s.scope,a.s.k)})})
+  .catch(e=>toast('No se pudo guardar el tiempo: '+srvMsg(e),4000))}
+
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
 // tiempos salen de una fórmula fija por día. Lo tuyo sí es real: tus intentos y tiempos se
@@ -2378,7 +2417,7 @@ function memStats(c,k){let g=0,w=0,last=null,sw=0;const j=joinDay(c,k),find=L=>L
  return{g,w,last,j,sw}}
 // quién ganó cada temporada ya terminada (se calcula una vez por competición y día)
 const SWC={};
-function seasonWins(c){const key=c.id+'|'+VIEW.day+'|'+(c.m.map(q=>q[0]).join());if(SWC[key])return SWC[key];const out=[];
+function seasonWins(c){const key=c.id+'|'+VIEW.day+'|'+(c.m.map(q=>q[0]).join());if(SWC[key]&&!c.srv)return SWC[key];const out=[];
  for(let s=1;s<seasonOf(c,VIEW.day);s++){const P=seasonPts(c,s);if(P[0]&&P[0].days)out.push({s,k:P[0].me?ME:P[0].n})}return SWC[key]=out}
 const fg=c=>/^#(ffcf3f|ff7f11|a3a8b3|f4f4f4)$/i.test(c)?'#15171c':'#fff';
 function rivalT(n,sk,p,seed,ci,live){let pp=p;
@@ -2386,9 +2425,9 @@ function rivalT(n,sk,p,seed,ci,live){let pp=p;
  if(hr('j',n,seed)>=pp)return null;return REF(ci)*sk*(1+(hr('t',n,seed)-0.5)*0.06)}
 const byT=(a,b)=>a.t==null?(b.t==null?0:1):b.t==null?-1:(a.t-b.t)||(a.me?-1:b.me?1:0);
 // clasificación de un día (temporada) o de una carrera (rápido); mine = tu tiempo si se quiere probar otro
-function dayRank(c,d,mine){const ci=circuitOfDay(d),L=c.m.map(([n,col,sk,p])=>({n,col,t:rivalT(n,sk,p,d,ci,d===TODAY)}));
+function dayRank(c,d,mine){if(c.srv&&srvOn())return srvRank(c,d,circuitOfDay(d),CK(c,d),mine);const ci=circuitOfDay(d),L=c.m.map(([n,col,sk,p])=>({n,col,t:rivalT(n,sk,p,d,ci,d===TODAY)}));
  L.push({n:myName(c),col:myCol(),t:mine===undefined?sData(CK(c,d),ci).b:mine,me:true});return L.sort(byT)}
-function raceRank(c,r,mine){const ci=c.circ[r],L=c.m.map(([n,col,sk])=>({n,col,t:rivalT(n,sk,1,c.id+'r'+r,ci,false)}));
+function raceRank(c,r,mine){if(c.srv&&srvOn())return srvRank(c,r,c.circ[r],CK(c,'r'+r),mine);const ci=c.circ[r],L=c.m.map(([n,col,sk])=>({n,col,t:rivalT(n,sk,1,c.id+'r'+r,ci,false)}));
  L.push({n:myName(c),col:myCol(),t:mine===undefined?sData(CK(c,'r'+r),ci).b:mine,me:true});return L.sort(byT)}
 const myPos=L=>{const i=L.findIndex(e=>e.me);return L[i].t==null?null:i+1};
 const PTS=[10,8,6,5,4,3,2,1];
@@ -2408,9 +2447,9 @@ const POOL=['TurboMarta','Rayo_91','NachoGP','LaCurva','Derrape','Pistón','Vér
 function glob(key,ci,np,base){const R=REF(ci),top=[],used=new Set();
  for(let k=0;k<5;k++){let j=Math.floor(hr('nm',key,k)*POOL.length);while(used.has(j))j=(j+1)%POOL.length;used.add(j);top.push({n:POOL[j],t:R*(base+k*0.005+hr('tt',key,k)*0.004)})}
  return{R,np,top:top.sort((a,b)=>a.t-b.t)}}
-const gDay=d=>glob('d'+d,circuitOfDay(d),1800+Math.floor(hr('np',d)*2400),0.93);
-const gAll=ci=>glob('c'+ci,ci,9000+Math.floor(hr('na',ci)*6000),0.915);
-function gRank(G,t){if(t==null)return null;const f=G.top.filter(x=>x.t<t).length;if(f<5)return f+1;
+const gDay=d=>srvOn()?srvGDay(d):glob('d'+d,circuitOfDay(d),1800+Math.floor(hr('np',d)*2400),0.93);
+const gAll=ci=>srvOn()?srvGAll(ci):glob('c'+ci,ci,9000+Math.floor(hr('na',ci)*6000),0.915);
+function gRank(G,t){if(t==null)return null;if(G.real)return G.top.filter(x=>x.t<t).length+1;const f=G.top.filter(x=>x.t<t).length;if(f<5)return f+1;
  const z=(t-G.R*1.12)/(G.R*0.075);return 6+Math.round((G.np-5)/(1+Math.exp(-1.702*z)))}
 const num=n=>n.toLocaleString('es-ES');
 
@@ -2514,7 +2553,7 @@ comp(id){const c=COMPS().find(x=>x.id===id)||COMPS()[0],own=!c.id.startsWith('d'
  (fast?'<button class="lnk" data-a="restart" data-v="'+esc(c.id)+'">Empezar de nuevo (pruebas)</button>':'')+
  
  (done?'':'<div style="margin-top:auto;display:flex;gap:8px">'+trainBtn(x,c.id)+'<button class="cta" style="flex:1;min-height:56px;font-size:28px" data-a="run" data-v="'+esc(c.id)+'" '+(L?'':'disabled')+'>'+(L?'CORRER':'SIN INTENTOS')+'</button></div>')+'</div>'+
- '<div class="col" style="flex:1;padding-top:14px">'+rows+'<p class="note">'+note+' <button class="lnk inl" data-a="rules">Ver reglas</button>'+(own&&!c.srv?' Los rivales son de ejemplo.':c.srv?' Los tiempos de los demás llegarán en el siguiente paso.':'')+'</p></div>'+(sub.mem!=null?sheetHTML(c,sub.mem):'')+(sub.rules?rulesHTML(c):'')+(sub.alias?aliasHTML(c):'')+(sub.pod?podHTML(c):'')},
+ '<div class="col" style="flex:1;padding-top:14px">'+rows+'<p class="note">'+note+' <button class="lnk inl" data-a="rules">Ver reglas</button>'+(own&&!c.srv?' Los rivales son de ejemplo.':'')+'</p></div>'+(sub.mem!=null?sheetHTML(c,sub.mem):'')+(sub.rules?rulesHTML(c):'')+(sub.alias?aliasHTML(c):'')+(sub.pod?podHTML(c):'')},
 
 nueva(){const ty=sub.ty||'temporada',how=sub.how||'puntos',races=sub.races||5,tr=sub.tr!=null?sub.tr:(ty==='rapido'?2:3),at=sub.at||(ty==='rapido'?3:5);
  const step=(k,v,lbl,min,max)=>'<div class="stp"><span class="k">'+lbl+'</span><div><button data-a="step" data-v="'+k+',-1" '+(v<=min?'disabled':'')+'>−</button><b>'+(k==='tr'?(v?v+' min':'sin entreno'):v)+'</b><button data-a="step" data-v="'+k+',1" '+(v>=max?'disabled':'')+'>+</button></div></div>';
@@ -2542,7 +2581,7 @@ global(){const list=lastDays(),mine=myAll(),sel=sub.gsel!=null?sub.gsel:circuitO
  const G=gt===0?gDay(dSel):gAll(sel),myT=gt===0?myBest(dSel):(mine[sel]||{}).t,r=gRank(G,myT);
  let top=G.top.map(x=>({n:x.n,t:x.t}));if(r&&r<=5)top.splice(r-1,0,{n:me()+' (tú)',t:myT,me:true});top=top.slice(0,5);
  const trow=(p,e)=>'<div class="rw'+(e.me?' me':'')+'" style="min-height:32px"><span class="p g'+p+'">'+p+'</span><span class="n">'+esc(e.n)+'</span><span class="t">'+fmt(e.t)+'</span></div>';
- return DEMOTAG+'<div class="col" style="flex:1"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h1 class="ttl">Global</h1><p class="k">'+played+' de '+CIRCUITS.length+' circuitos jugados</p></div>'+
+ return (srvOn()?'':DEMOTAG)+'<div class="col" style="flex:1"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h1 class="ttl">Global</h1><p class="k">'+played+' de '+CIRCUITS.length+' circuitos jugados</p></div>'+
  '<div style="display:flex;justify-content:space-between;padding:0 12px"><span class="k">Circuito</span><span class="k">Tu mejor · puesto</span></div><div class="rows">'+rows+'</div></div>'+
  '<div class="col" style="width:290px;flex:none;padding-top:14px"><p class="k y">Ranking de todos · '+esc(CIRCUITS[sel].name)+'</p>'+
  '<div class="tabs2"><button data-a="gtab" data-v="0" class="'+(gt===0?'on':'')+'">'+(dSel===TODAY?'Hoy':fday(dSel))+'</button><button data-a="gtab" data-v="1" class="'+(gt===1?'on':'')+'">Récord de siempre</button></div>'+
@@ -2989,8 +3028,8 @@ function countStep(dt){RUN.cd-=dt;const L=document.querySelectorAll('#lights i')
   // luz verde: empieza el crono (y en un intento oficial, aquí se gasta el intento)
   Object.assign(T,{started:true,lapStart:T.sim,next:0,spl:[]});if(RUN.kind==='oficial')runStarted();
   clearTimeout(RUN.goT);RUN.goT=setTimeout(()=>{if(RUN.mode!=='count')elCd.hidden=true},700)}}
-function runStarted(){const x=RUN.ctx,D=cD(x);D.u++;sSave(x.key,D);RUN.counted=true;RUN.att=D.u}
-function runFinished(lap,spl){RUN.fin=true;RUN.finT=2;const x=RUN.ctx,D=cD(x),prev=D.b,prevS=D.s;
+function runStarted(){const x=RUN.ctx,D=cD(x);D.u++;sSave(x.key,D);RUN.counted=true;RUN.att=D.u;if(srvOn())srvStart(x)}
+function runFinished(lap,spl){if(srvOn()&&RUN.kind==='oficial')srvFinish(lap,spl);RUN.fin=true;RUN.finT=2;const x=RUN.ctx,D=cD(x),prev=D.b,prevS=D.s;
  if(lap!=null){D.v=(D.v||0)+1;if(prev==null||lap<prev){D.b=lap;D.s=spl}}sSave(x.key,D);
  RUN.res={lap,prev,prevS,spl,att:RUN.att,ctx:x};
  if(lap==null)banner('Vuelta no válida','Te has saltado parte del circuito','bad',true);
