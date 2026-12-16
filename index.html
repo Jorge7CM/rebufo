@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Rebufo 5.15 web (con cuentas)</title>
-<meta name="claude:search" content="Juego de carreras arcade en 3D en horizontal con dos categorías: Fórmula, un monoplaza en autódromos con césped, gravilla y zona de alerón abierto; y Rally, un compacto en tramos de tierra de punto a punto entre olivos. Un circuito al día igual para todos, con las categorías por turnos, intentos limitados, entreno, competiciones privadas con clasificación y ranking Global. Rivales de ejemplo hasta que haya servidor.">
+<title>Rebufo 5.16 web (con cuentas)</title>
+<meta name="claude:search" content="Juego de carreras arcade en 3D en horizontal con tres categorías: Fórmula, un monoplaza en autódromos con césped, gravilla y zona de alerón abierto; Rally, un compacto en tramos de tierra de punto a punto entre olivos; y Buggy, un buggy de chasis tubular en circuitos cortos de tierra con muros de neumáticos. Un circuito al día igual para todos, con las categorías por turnos, intentos limitados, entreno, competiciones privadas con clasificación y ranking Global. Rivales de ejemplo hasta que haya servidor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Saira:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -1313,16 +1313,16 @@ applyCat('formula');
 const std=o=>new THREE.MeshStandardMaterial(Object.assign({envMap:ENV,envMapIntensity:ENVI,metalness:0.2,roughness:0.5},o));
 let RND=true; // true: redondeado (tu coche) · false: ligero (fantasmas) o anguloso (buggy)
 // perfil suavizado: los arcos se convierten en puntos y las esquinas se redondean (Chaikin, 2 pasadas)
-function smoothPts(list){const P=[];for(const p of list){if(p[0]==='a'){const[,cx,cy,r]=p;for(let k=0;k<=12;k++){const a=Math.PI-k*Math.PI/12;P.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}}else P.push(p)}
+function smoothPts(list){const P=[];for(const p of list){if(p[0]==='a'){const[,cx,cy,r]=p;for(let k=0;k<=8;k++){const a=Math.PI-k*Math.PI/8;P.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}}else P.push(p)}
  let Q=P;for(let it=0;it<2;it++){const R=[];for(let i=0;i<Q.length;i++){const a=Q[i],b=Q[(i+1)%Q.length];R.push([a[0]*0.75+b[0]*0.25,a[1]*0.75+b[1]*0.25],[a[0]*0.25+b[0]*0.75,a[1]*0.25+b[1]*0.75])}Q=R}return Q}
 // caja con cantos redondeados
-function roundBox(w,h,d){const rc=Math.min(0.1,Math.min(w,h)*0.3),b=Math.min(0.06,d*0.3),s=new THREE.Shape(),x=w/2,y=h/2;
+function roundBox(w,h,d){const rc=Math.min(0.1,Math.min(w,h)*0.3),b=Math.min(0.06,d*0.3),s=new THREE.Shape(),x=w/2,y=h/2,small=Math.max(w,h,d)<0.45; // 5.16: piezas pequeñas con menos curva (no se nota y ahorra triángulos)
  s.moveTo(-x+rc,-y);s.lineTo(x-rc,-y);s.quadraticCurveTo(x,-y,x,-y+rc);s.lineTo(x,y-rc);s.quadraticCurveTo(x,y,x-rc,y);s.lineTo(-x+rc,y);s.quadraticCurveTo(-x,y,-x,y-rc);s.lineTo(-x,-y+rc);s.quadraticCurveTo(-x,-y,-x+rc,-y);
- const g=new THREE.ExtrudeGeometry(s,{depth:Math.max(0.001,d-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b*0.9,bevelOffset:-b*0.9,bevelSegments:3,curveSegments:4});g.translate(0,0,-(d-2*b)/2);return g}
+ const g=new THREE.ExtrudeGeometry(s,{depth:Math.max(0.001,d-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b*0.9,bevelOffset:-b*0.9,bevelSegments:small?1:2,curveSegments:small?2:3});g.translate(0,0,-(d-2*b)/2);return g}
 function soften(geo){if(!RND)return geo;const p=geo.parameters||{};
  if(geo.type==='BoxGeometry')return roundBox(p.width,p.height,p.depth);
- if(geo.type==='CylinderGeometry'&&p.radialSegments<28){const g=new THREE.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,28,1,p.openEnded);return g}
- if(geo.type==='SphereGeometry'&&p.widthSegments<28)return new THREE.SphereGeometry(p.radius,28,18,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);
+ if(geo.type==='CylinderGeometry'&&p.radialSegments<20){const g=new THREE.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,20,1,p.openEnded);return g}
+ if(geo.type==='SphereGeometry'&&p.widthSegments<20)return new THREE.SphereGeometry(p.radius,20,12,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);
  if(geo.type==='TorusGeometry')return new THREE.TorusGeometry(p.radius,p.tube,12,32,p.arc);
  return geo}
 // lo que se construye dentro va anguloso aunque el coche sea redondeado (cristales y techo del Rally)
@@ -1339,21 +1339,21 @@ function roundWheel(r,w){const s=Math.min(0.09,r*0.22),h=w/2,ri=r*0.74,pts=[new 
  for(let k=1;k<=5;k++){const a=-Math.PI/2+k*Math.PI/10;pts.push(new THREE.Vector2(r-s+s*Math.cos(a),-h+s+s*Math.sin(a)))}
  for(let k=0;k<=5;k++){const a=k*Math.PI/10;pts.push(new THREE.Vector2(r-s+s*Math.cos(a),h-s+s*Math.sin(a)))}
  pts.push(new THREE.Vector2(ri,h-0.02));
- const t=new THREE.LatheGeometry(pts,36).toNonIndexed();t.computeVertexNormals();creased(t);
- const c1=new THREE.CircleGeometry(r*0.9,36);c1.rotateX(-Math.PI/2);c1.translate(0,h-0.03,0);const c2=new THREE.CircleGeometry(r*0.9,36);c2.rotateX(Math.PI/2);c2.translate(0,-h+0.03,0);
+ const t=new THREE.LatheGeometry(pts,24).toNonIndexed();t.computeVertexNormals();creased(t);
+ const c1=new THREE.CircleGeometry(r*0.9,24);c1.rotateX(-Math.PI/2);c1.translate(0,h-0.03,0);const c2=new THREE.CircleGeometry(r*0.9,24);c2.rotateX(Math.PI/2);c2.translate(0,-h+0.03,0);
  const parts=[t,c1.toNonIndexed(),c2.toNonIndexed()],g=new THREE.BufferGeometry();
  for(const at of['position','normal','uv']){const arr=[];for(const q of parts)arr.push(...q.attributes[at].array);g.setAttribute(at,new THREE.Float32BufferAttribute(arr,at==='uv'?2:3))}
  const n0=t.attributes.position.count,n1=parts[1].attributes.position.count*2;g.addGroup(0,n0,0);g.addGroup(n0,n1,1);
  g.rotateZ(Math.PI/2);return g}
 function shape(list){const s=new THREE.Shape();list.forEach((p,i)=>{if(p[0]==='a'){s.lineTo(p[1]-p[3],p[2]);s.absarc(p[1],p[2],p[3],Math.PI,0,true)}else if(i)s.lineTo(p[0],p[1]);else s.moveTo(p[0],p[1])});return s}
 // perfil lateral (z, y) estirado a lo ancho (w), con los cantos biselados
-function ext(list,w,bev,segs){if(RND){bev=Math.max(bev,Math.min(0.14,w*0.22));segs=4}
+function ext(list,w,bev,segs){if(RND){bev=Math.max(bev,Math.min(0.14,w*0.22));segs=3}
  const sh=RND?new THREE.Shape(smoothPts(list).map(q=>new THREE.Vector2(q[0],q[1]))):shape(list);
  const g=new THREE.ExtrudeGeometry(sh,{depth:Math.max(0.001,w-2*bev),bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev*(RND?0.9:0.7),bevelOffset:-bev*(RND?0.9:0.7),bevelSegments:segs||2,curveSegments:10});
  g.rotateY(-Math.PI/2);g.translate((w-2*bev)/2,0,0);return g}
 // guardabarros: arco hueco (radio de fuera ro, de dentro ri) visto de lado, con ancho w
 function fender(ro,ri,w,front,back){const s=new THREE.Shape();s.moveTo(-ro-(back||0),0);s.lineTo(-ro,0);s.absarc(0,0,ro,Math.PI,0,true);s.lineTo(ro+(front||0),0);s.lineTo(ri,0);s.absarc(0,0,ri,0,Math.PI,false);s.lineTo(-ro-(back||0),0);
- const b=RND?Math.min(0.04,w*0.2):0,g=new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelEnabled:RND,bevelThickness:b,bevelSize:b*0.8,bevelOffset:-b*0.8,bevelSegments:3,curveSegments:RND?24:14});g.rotateY(-Math.PI/2);g.translate((w-2*b)/2,0,0);return g}
+ const b=RND?Math.min(0.04,w*0.2):0,g=new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelEnabled:RND,bevelThickness:b,bevelSize:b*0.8,bevelOffset:-b*0.8,bevelSegments:RND?2:3,curveSegments:RND?14:14});g.rotateY(-Math.PI/2);g.translate((w-2*b)/2,0,0);return g}
 const TAIL_ON=lin(0xff2b2b),TAIL_OFF=lin(0x5c0a10),liv={};
 // sombra suave de contacto bajo el coche
 const blobTex=canvasTex(64,128,x=>{x.save();x.scale(1,2);const g=x.createRadialGradient(32,32,3,32,32,31);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(0.6,'rgba(0,0,0,0.7)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);x.restore()});
@@ -1547,19 +1547,19 @@ function f1Tex(base,c2){const k=base+'|'+c2;if(f1tex[k])return f1tex[k];
  A.swatch(...F1S.dark,DK);A.swatch(...F1S.col,C);A.swatch(...F1S.c2,C2);
  return f1tex[k]=A.done()}
 function buildFormula(K,p){const{add,mats}=K,lite=!RND,g=K.g;
- const paint=p.paint(f1Tex(p.base,p.c2)),dz=lite?0.16:0.05,M=lite?12:36;
+ const paint=p.paint(f1Tex(p.base,p.c2)),dz=lite?0.16:0.08,M=lite?12:26;
  const sm=(geo,mat)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.userData.smooth=true;g.add(m);return m};
  sm(F1.body.geo(dz,M,F1R.body,[null,F1S.c2]),paint);
  sm(F1.engine.geo(dz,M,F1R.engine,[F1S.dark,F1S.dark]),paint);
- sm(F1.podR.geo(dz,lite?10:28,F1R.podR,[null,F1S.dark]),paint);sm(F1.podL.geo(dz,lite?10:28,F1R.podL,[null,F1S.dark]),paint);
+ sm(F1.podR.geo(dz,lite?10:20,F1R.podR,[null,F1S.dark]),paint);sm(F1.podL.geo(dz,lite?10:20,F1R.podL,[null,F1S.dark]),paint);
  // suelo plano y difusor
  {const s=new THREE.Shape();[[0.24,1.05],[0.6,0.82],[0.8,0.66],[0.8,-0.85],[0.56,-1.08],[0.5,-1.62],[-0.5,-1.62],[-0.56,-1.08],[-0.8,-0.85],[-0.8,0.66],[-0.6,0.82],[-0.24,1.05]].forEach(([x,z],i)=>i?s.lineTo(x,z):s.moveTo(x,z));
   const f=new THREE.ExtrudeGeometry(s,{depth:0.04,bevelEnabled:false});f.rotateX(Math.PI/2);f.translate(0,0.1,0);add(f,mats.dark)}
  add(ext([[-1.5,0.06],[-1.62,0.06],[-2.06,0.2],[-2.06,0.27],[-1.5,0.12]],0.96,0.02),mats.carbon);
  for(const x of[-0.3,0.3])add(plate([[-1.62,0.06],[-2.06,0.2],[-2.06,0.3],[-1.62,0.12]],0.02),mats.carbon,x,0,0);
  // cabina: casco del piloto (color de tu perfil) con visera, y retrovisores
- add(new THREE.SphereGeometry(0.165,lite?10:24,lite?8:16),std({color:lin(helmetCol()),metalness:0.2,roughness:0.3}),0,0.86,-0.06);
- add(new THREE.SphereGeometry(0.168,lite?8:24,lite?4:10,Math.PI/2-0.95,1.9,1.25,0.5),mats.glass,0,0.86,-0.06);
+ add(new THREE.SphereGeometry(0.165,lite?10:18,lite?8:12),std({color:lin(helmetCol()),metalness:0.2,roughness:0.3}),0,0.86,-0.06);
+ add(new THREE.SphereGeometry(0.168,lite?8:16,lite?4:8,Math.PI/2-0.95,1.9,1.25,0.5),mats.glass,0,0.86,-0.06);
  for(const s of[1,-1]){add(tubeGeo([s*0.3,0.74,0.42],[s*0.42,0.82,0.42],0.012),mats.carbon);add(new THREE.BoxGeometry(0.14,0.075,0.05),p.solid,s*0.47,0.83,0.42)}
  // alerón delantero: plano principal y flap, placas a los lados y dos soportes bajo el morro
  add(wing(0.36,0.07,1.66,-0.03,lite),p.solid2,0,0.1,2.46);
@@ -1652,7 +1652,21 @@ const SKINS=[
   K.number(p.num,1.98,0.62,-0.1,0.34);K.wheels(0.5,0.4,1.12,1.25);K.shadow(2.7,4.2);return K.g}},
 ];
 // lite: versión ligera (fantasmas, o «Coches con más detalle» apagado). El buggy sigue anguloso.
-function makeCar(i,lite){RND=SKINS[i].angular?false:!lite;try{return bake(SKINS[i].build())}finally{RND=true}}
+function makeCar(i,lite){RND=SKINS[i].angular?false:!lite;try{const g=bake(SKINS[i].build());if(RND)shadowProxy(g,i);return g}finally{RND=true}}
+// 5.16: la sombra del coche redondeado se calcula con su versión ligera (misma silueta, ~7 veces menos
+// triángulos). El coche bueno no hace sombra; la pieza ligera solo se dibuja en la pasada de sombras:
+// en la imagen normal se queda sin triángulos (drawRange 0) y después se restaura.
+function shadowProxy(g,i){RND=false;const L=bake(SKINS[i].build());RND=true;
+ // todas las piezas ligeras que hacen sombra, juntas en una sola malla (1 dibujo en la pasada de sombras)
+ const pos=[],v=new V3(),M=new THREE.Matrix4(),IM=new THREE.Matrix4();L.updateMatrixWorld(true);
+ const put=(geo,mx)=>{const G=geo.index?geo.toNonIndexed():geo,P=G.attributes.position;for(let k=0;k<P.count;k++){v.fromBufferAttribute(P,k).applyMatrix4(mx);pos.push(v.x,v.y,v.z)}if(G!==geo)G.dispose()};
+ L.traverse(m=>{if(!m.isMesh||!m.castShadow)return;
+  if(m.isInstancedMesh)for(let k=0;k<m.count;k++){m.getMatrixAt(k,IM);put(m.geometry,M.multiplyMatrices(m.matrix,IM))}else put(m.geometry,m.matrix)});
+ L.traverse(m=>{if(m.isMesh){m.geometry.dispose();[].concat(m.material).forEach(x=>x.dispose())}});
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ const sh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));sh.castShadow=true;sh.renderOrder=-1;
+ sh.onBeforeRender=()=>{geo.drawRange.count=0};sh.onAfterRender=()=>{geo.drawRange.count=Infinity};
+ g.traverse(m=>{if(m.isMesh)m.castShadow=false});g.add(sh)}
 let skinIdx=Math.max(0,SKINS.findIndex(k=>k.name===store.get(SKINKEY))),car=null;
 function setSkin(i){
  if(car){scene.remove(car);car.traverse(m=>{if(m.isMesh){m.geometry.dispose();[].concat(m.material).forEach(x=>x.dispose())}})}
@@ -2513,16 +2527,18 @@ function sectorsHTML(R){if(!TRACK||!R.spl||R.spl.length<K)return'';
  const has=R.prevS&&R.prevS.length>=K&&R.prev!=null,a=sec(R.spl,R.lap),b=has?sec(R.prevS,R.prev):null;
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<N;i+=3){x0=Math.min(x0,PX[i]);x1=Math.max(x1,PX[i]);z0=Math.min(z0,PZ[i]);z1=Math.max(z1,PZ[i])}
  const M=26,sc=180/Math.max(x1-x0,z1-z0),P=i=>((x1-PX[i%N])*sc+M).toFixed(1)+','+((z1-PZ[i%N])*sc+M).toFixed(1); // margen para que el círculo no se corte
- const B=[0].concat(CP,[N]);let paths='',best=null,worst=null;
+ // en los tramos (OPEN) se mide de la salida (IS) a la llegada (IF) y no se cierra el trazado; lo de antes y después de los arcos va en gris fino
+ const A0=OPEN?IS:0,A1=OPEN?IF:N,B=[A0].concat(CP,[A1]);let paths='',best=null,worst=null;
+ if(OPEN){const ext=(u,v)=>{let q=[];for(let i=u;i<v;i+=2)q.push(P(i));q.push(P(v));paths+='<polyline points="'+q.join(' ')+'" fill="none" stroke="#5a5e68" stroke-width="5" stroke-linecap="round"/>'};ext(0,IS);ext(IF,N-1)}
  for(let j=0;j<=K;j++){const d=has?a[j]-b[j]:0,col=!has?'#f4f4f4':d<-0.02?'#4be07a':d>0.02?'#ff5a5a':'#c9ccd3';
   if(has){if(!best||d<best.d)best={j,d};if(!worst||d>worst.d)worst={j,d}}
   let pts=[];for(let i=B[j];i<=B[j+1];i+=2)pts.push(P(i));pts.push(P(B[j+1]));
   paths+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+col+'" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>'}
- const s0=P(0).split(','),w=Math.round((x1-x0)*sc+2*M),h=Math.round((z1-z0)*sc+2*M);
+ const s0=P(A0).split(','),w=Math.round((x1-x0)*sc+2*M),h=Math.round((z1-z0)*sc+2*M);
  const fs=v=>(v<0?'−':'+')+Math.abs(v).toFixed(2).replace('.',',')+' s';
  const txt=!has?'Tu primera vuelta aquí: la próxima vez verás en qué zonas ganas y pierdes tiempo.':
   (worst.d>0.02?'<span style="color:#ff8a8a">Donde más pierdes (marcado con ◯): '+fs(worst.d)+'.</span> ':'')+(best.d<-0.02?'<span style="color:#7cf0a0">Mejor zona: '+fs(best.d)+'.</span>':'')||'Muy parecida a tu mejor vuelta en todos los tramos.';
- return'<div class="secs"><svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true">'+paths+'<circle cx="'+s0[0]+'" cy="'+s0[1]+'" r="9" fill="#ffcf3f" stroke="#15171c" stroke-width="3"/>'+(has&&worst.d>0.02?(()=>{const m=P(Math.round((B[worst.j]+B[worst.j+1])/2)).split(',');return'<circle cx="'+m[0]+'" cy="'+m[1]+'" r="20" fill="none" stroke="#fff" stroke-width="4"/>'})():'')+'</svg>'+
+ return'<div class="secs"><svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true">'+paths+'<circle cx="'+s0[0]+'" cy="'+s0[1]+'" r="9" fill="#ffcf3f" stroke="#15171c" stroke-width="3"/>'+(OPEN?(()=>{const f=P(IF).split(',');return'<rect x="'+(f[0]-8)+'" y="'+(f[1]-8)+'" width="16" height="16" fill="#fff" stroke="#15171c" stroke-width="3"/>'})():'')+(has&&worst.d>0.02?(()=>{const m=P(Math.round((B[worst.j]+B[worst.j+1])/2)).split(',');return'<circle cx="'+m[0]+'" cy="'+m[1]+'" r="20" fill="none" stroke="#fff" stroke-width="4"/>'})():'')+'</svg>'+
  '<div><p class="k">'+(has?'Contra tu mejor vuelta anterior':'Tramos de la vuelta')+'</p><p class="note">'+txt+'</p>'+(has?'<p class="note"><b style="color:#4be07a">verde</b> más rápido · <b style="color:#ff5a5a">rojo</b> más lento</p>':'')+'</div></div>'}
 // ----- miembros, ficha y historial -----
 const tags=(c,k)=>(k===ME?'<span class="tag">Tú</span>':'')+(isAdm(c,k)?'<span class="tag adm">Admin</span>':'');
