@@ -2733,7 +2733,7 @@ result(){const R=RUN.res||{},x=R.ctx,c=x.comp,ok=R.lap!=null,L=leftX(x),fast=c&&
  else if(R.prev==null){badge='<p class="badge">¡PRIMER TIEMPO!</p>'}
  else if(R.lap<R.prev){badge='<p class="badge">¡NUEVO RÉCORD!</p>';sub2='−'+(R.prev-R.lap).toFixed(3).replace('.',',')+' s sobre tu mejor'}
  else{badge='';sub2='+'+(R.lap-R.prev).toFixed(3).replace('.',',')+' s · tu mejor sigue siendo '+fmt(R.prev)}
- const now=cD(x).b,chg=(a,b)=>a==null?(b==null?'':'<span class="up" style="color:#9fd2ee">ya tienes puesto</span>'):b<a?'<span class="up" style="color:#9fd2ee">▲ sube '+num(a-b)+'</span>':b>a?'<span style="color:#ff6b6b">baja '+num(b-a)+'</span>':'<span style="color:#a3a8b3">igual</span>';
+ const now=cD(x).b,chg=(a,b)=>a==null?(b==null?'':''):b<a?'<span class="up" style="color:#9fd2ee">▲ sube '+num(a-b)+'</span>':b>a?'<span style="color:#ff6b6b">baja '+num(b-a)+'</span>':'<span style="color:#a3a8b3">igual</span>';
  const rw=(name,a,b,txt,bg)=>'<div class="rw"'+(bg?' style="background:'+bg+'"':'')+'><span class="n">'+name+'</span><span class="note">'+chg(a,b)+'</span><span class="t" style="min-width:44px;text-align:right;color:'+(b===1?'#ffcf3f':'#c9ccd3')+'">'+(b?txt(b):'—')+'</span></div>';
  let rows,title,where;
  if(!c){const G=gDay(VIEW.day);title='Global (todos)';where='Global';rows=rw('Ranking de hoy',gRank(G,R.prev),gRank(G,now),b=>'#'+num(b),'#1d2b33')+'<p class="note">Cada competición tiene sus propios intentos: esta vuelta solo cuenta para el global.</p>'}
