@@ -1853,8 +1853,11 @@ function split(k){const r=RUN.refS;if(!r||r[k]==null)return;const d=T.spl[k]-r[k
 const GHK='rebufo.fantasma.',GHON='rebufo.fantasmaOn';let GH=null,ghostCar=null,REC=[],ghostOn=store.get(GHON)!=='0';
 // el fantasma es el mismo coche (en versión ligera), con su pintura, pero translúcido y más clarito
 const ghCol=c=>{};
-function ghLoad(){GH=null;if(ghostCar)ghostCar.visible=false;try{const o=JSON.parse(store.get(GHK+accTag()+TRACK.id)||'null');if(o&&o.d)GH={t:o.t,c:o.c||LOOK.cur,d:o.d.split(',').map(Number)}}catch(e){}if(GH)ghCol(GH.c)}
-function ghSave(lap){if(lap==null||REC.length<15||(GH&&GH.t<=lap))return;const c=LOOK.cur||'#e8412f';GH={t:lap,c,d:REC.slice()};ghCol(c);store.set(GHK+accTag()+TRACK.id,JSON.stringify({t:lap,c,d:REC.join(',')}))}
+const ghK=of=>GHK+accTag()+(of?'o.':'')+TRACK.id;
+function ghLoad(){GH=null;if(ghostCar)ghostCar.visible=false;try{const o=JSON.parse(store.get(ghK(RUN.kind==='oficial'))||'null');if(o&&o.d)GH={t:o.t,c:o.c||LOOK.cur,d:o.d.split(',').map(Number)}}catch(e){}if(GH)ghCol(GH.c)}
+function ghSave(lap){if(lap==null||REC.length<15)return;const c=LOOK.cur||'#e8412f',of=RUN.kind==='oficial';
+ for(const k of of?[true,false]:[false]){let o=null;try{o=JSON.parse(store.get(ghK(k))||'null')}catch(e){}if(o&&o.t<=lap)continue;store.set(ghK(k),JSON.stringify({t:lap,c,d:REC.join(',')}))}
+ if(!GH||GH.t>lap){GH={t:lap,c,d:REC.slice()};ghCol(c)}}
 function ghMesh(){if(ghostCar&&ghostCar.userData.src===car)return ghostCar;if(ghostCar)scene.remove(ghostCar);
  if(ghostCar)ghostCar.traverse(m=>{if(m.isMesh&&m.userData.ghm){m.geometry.dispose();[].concat(m.material).forEach(x=>x.dispose())}});
  // 5.15: el fantasma es la versión ligera del coche (misma forma, muchos menos triángulos)
@@ -3090,7 +3093,7 @@ function startRun(kind,x){x=x||ctxG();{const L=myLook(x.comp);setLook(L.col,L.nu
  const where=x.comp?esc(x.comp.name)+(x.race!=null?' · carrera '+(x.race+1):''):'Global';
  $('cdL').innerHTML=where+' · '+esc(TRACK.name)+' · <b>'+(kind==='oficial'?'intento '+RUN.att+' de '+x.att:'entreno, no cuenta')+'</b>';
  $('cdR').innerHTML='A batir: <b>'+fmt(T.best)+'</b>';$('cdR').hidden=T.best==null||srvOn();
- rgClear();if(srvOn())srvGhost(x);RUN.cd=3.3;RUN.go=0;elCd.hidden=false;setMode('count');mapSize();countStep(0)} // el minimapa se mide ya visible (oculto mide 0)
+ ghLoad();rgClear();if(srvOn())srvGhost(x);RUN.cd=3.3;RUN.go=0;elCd.hidden=false;setMode('count');mapSize();countStep(0)} // el minimapa se mide ya visible (oculto mide 0)
 function countStep(dt){RUN.cd-=dt;const L=document.querySelectorAll('#lights i');
  if(RUN.cd>0){const n=Math.ceil(RUN.cd/1.1);setTxt($('cdN'),String(n));L.forEach((l,i)=>l.className=i<4-n?'r':'')}
  else{L.forEach(l=>l.className='g');setTxt($('cdN'),'¡YA!');setMode('race');elCd.hidden=false;
