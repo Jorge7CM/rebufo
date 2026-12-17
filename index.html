@@ -2406,7 +2406,7 @@ setInterval(()=>{if(document.hidden||!srvOn()||!$('cmsgs')||cur!=='comp')return;
 
 // CUENTA DE DESARROLLADOR: solo ella ve las herramientas de pruebas (lo marca profiles.is_dev en Supabase)
 const DEVK='rebufo.dev';
-{const st=document.createElement('style');st.textContent='body:not(.dev) .devx{display:none!important}#bestWho{display:block;max-width:8.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud #spd{flex:none;min-width:0!important;padding-right:2px}#hud{box-sizing:border-box;width:auto!important;min-width:min(430px,calc(100vw - 2*(min(19vh,92px) + 70px)));padding-right:14px!important}#hud #bestRow{flex:none}.ttl,.today .nm b,.box b.big,.sheet h2,#dlg h2,.btrk b,.jtop b,.empty b{padding-right:.18em}';document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent='body:not(.dev) .devx{display:none!important}#bestWho{display:block;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud{box-sizing:border-box;width:auto!important;gap:8px!important;padding-right:12px!important}#hud>#lapN{flex:none;width:80px;min-width:0!important;overflow:hidden}#hud #time{flex:none;width:122px;min-width:0!important}#hud #delta{display:block!important;flex:none;width:58px;text-align:center}#hud #delta[hidden]{visibility:hidden}#hud #bestRow{flex:none;width:128px;min-width:0!important}#hud #bestRow b{display:block}#hud #spd{flex:none;width:70px;min-width:0!important;text-align:right}.ttl,.today .nm b,.box b.big,.sheet h2,#dlg h2,.btrk b,.jtop b,.empty b{padding-right:.18em}';document.head.appendChild(st)}
 // los FPS: el desarrollador los ve de serie; los demás, solo si los encienden en Ajustes → Pantalla
 function setDev(v){document.body.classList.toggle('dev',!!v);store.set(DEVK,v?'1':'0');
  if(!v&&store.get('rebufo.fpsElegido')!=='1'){setFps(false);const b=document.getElementById('s_fps');if(b)b.checked=false}}
@@ -2423,7 +2423,7 @@ function srvHud(){try{if(!srvOn()||!RUN.ctx)return false}catch(e){return false}c
  const top=tp&&(me==null||tp.t<me-0.0005),who=top?tp.n:(me!=null&&tp?'tú':'');
  // dos líneas como siempre: arriba «Mejor · nombre», abajo el tiempo (así cabe en la barra)
  let sp=$('bestWho');if(!sp&&lb&&lb.nodeType===3){sp=document.createElement('span');sp.id='bestWho';lb.replaceWith(sp)}
- if(sp)sp.textContent=who?'Mejor · '+who:'Mejor';e.textContent=fmt(top?tp.t:me);return true}
+ if(sp){sp.textContent=who?'Mejor · '+who:'Mejor';sp.style.fontSize='';for(let f=12;f>8&&sp.scrollWidth>sp.clientWidth+1;f--)sp.style.fontSize=f-1+'px'}e.textContent=fmt(top?tp.t:me);return true}
 
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
