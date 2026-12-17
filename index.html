@@ -3045,7 +3045,7 @@ scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.d
  else if(a==='wnew')show('bienvenida','new');
  else if(a==='wlog')show('bienvenida','log');
  else if(a==='wback')show('bienvenida',null,'l');
- else if(a==='wgo'){const m=($('wMail').value||'').trim(),pw=$('wPass').value||'';
+ else if(a==='wgo'){let m=($('wMail').value||'').trim();if(m&&!m.includes('@'))m=m.toLowerCase()+'@rebufo.test';const pw=$('wPass').value||'';
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){toast('Escribe un correo válido');return}
   if(pw.length<6){toast('La contraseña necesita al menos 6 caracteres');return}
   if(SRV){const btn=document.querySelector('[data-a=wgo]'),lbl=btn.textContent;btn.disabled=true;btn.textContent='UN MOMENTO…';
