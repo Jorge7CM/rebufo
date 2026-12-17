@@ -1840,7 +1840,7 @@ function toStart(){
  $('banner').classList.remove('on');
  if(RUN.kind==='entreno')$('lapTxt').textContent='Entreno';
  else if(RUN.kind==='oficial')$('lapTxt').textContent='Intento '+(cD(RUN.ctx).u+1)+'/'+RUN.ctx.att;
- T.spl=[];REC=[];if(ghostCar)ghostCar.visible=false;
+ T.spl=[];REC=[];if(ghostCar)ghostCar.visible=false;try{px=st.x;pz=st.z}catch(e){}
 }
 // diferencia con tu mejor vuelta en cada punto de control
 const elDelta=$('delta');let deltaT=0;
@@ -1872,7 +1872,7 @@ function ghTick(){
  const k=(T.sim-T.lapStart)*10,i=Math.floor(k);if(i<0||(i+1)*3+2>=D.length){g.visible=false;return}
  const f=k-i,a=i*3,b=a+3;g.position.set(D[a]+(D[b]-D[a])*f,0.03,D[a+1]+(D[b+1]-D[a+1])*f);g.rotation.set(0,D[a+2]+wrap(D[b+2]-D[a+2])*f,0);g.visible=true}
 function crossLine(tc){
- if(RUN.fin)return;
+ if(RUN.fin||RUN.mode!=='race')return;
  if(!T.started){T.started=true;T.lapStart=tc;T.next=0;T.spl=[];REC=[];
   if(RUN.kind==='oficial')runStarted(); // aquí se gasta el intento
   banner('¡Vamos!','');return}
