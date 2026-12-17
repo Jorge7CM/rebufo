@@ -1406,7 +1406,7 @@ function carKit(){
 function bake(g){
  const buckets=new Map(),v=new V3(),nm=new THREE.Matrix3();
  for(const m of g.children.slice()){
-  if(!m.isMesh||m.isInstancedMesh)continue;
+  if(!m.isMesh||m.isInstancedMesh||m.userData.hm)continue; // el casco queda aparte para poder ocultarlo
   m.updateMatrix();nm.getNormalMatrix(m.matrix);
   // las piezas suaves («loft») ya traen sus normales; al resto se le suavizan si el coche es redondeado
   const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry;if(RND&&!m.userData.smooth&&geo.attributes.normal)creased(geo);const P=geo.attributes.position,Nn=geo.attributes.normal,Uv=geo.attributes.uv;
@@ -1564,8 +1564,8 @@ function buildFormula(K,p){const{add,mats}=K,lite=!RND,g=K.g;
  add(ext([[-1.5,0.06],[-1.62,0.06],[-2.06,0.2],[-2.06,0.27],[-1.5,0.12]],0.96,0.02),mats.carbon);
  for(const x of[-0.3,0.3])add(plate([[-1.62,0.06],[-2.06,0.2],[-2.06,0.3],[-1.62,0.12]],0.02),mats.carbon,x,0,0);
  // cabina: casco del piloto (color de tu perfil) con visera, y retrovisores
- add(new THREE.SphereGeometry(0.165,lite?10:18,lite?8:12),std({color:lin(helmetCol()),metalness:0.2,roughness:0.3}),0,0.86,-0.06);
- add(new THREE.SphereGeometry(0.168,lite?8:16,lite?4:8,Math.PI/2-0.95,1.9,1.25,0.5),mats.glass,0,0.86,-0.06);
+ add(new THREE.SphereGeometry(0.165,lite?10:18,lite?8:12),std({color:lin(helmetCol()),metalness:0.2,roughness:0.3}),0,0.86,-0.06).userData.hm=1;
+ add(new THREE.SphereGeometry(0.168,lite?8:16,lite?4:8,Math.PI/2-0.95,1.9,1.25,0.5),mats.glass,0,0.86,-0.06).userData.hm=1;
  for(const s of[1,-1]){add(tubeGeo([s*0.3,0.74,0.42],[s*0.42,0.82,0.42],0.012),mats.carbon);add(new THREE.BoxGeometry(0.14,0.075,0.05),p.solid,s*0.47,0.83,0.42)}
  // alerón delantero: plano principal y flap, placas a los lados y dos soportes bajo el morro
  add(wing(0.36,0.07,1.66,-0.03,lite),p.solid2,0,0.1,2.46);
@@ -1640,8 +1640,8 @@ const SKINS=[
   add(new THREE.BoxGeometry(1.1,0.04,0.82),p.solid,0,yT+0.05,-0.05);
   add(new THREE.BoxGeometry(0.62,0.55,0.12),mats.dark,0,0.92,-0.5).rotation.x=-0.18;
   add(new THREE.BoxGeometry(0.5,0.32,0.5),mats.dark,0,0.85,-0.25);
-  add(new THREE.SphereGeometry(0.21,14,10),std({color:lin(helmetCol()),metalness:0.2,roughness:0.3}),0,1.33,-0.32);
-  add(new THREE.BoxGeometry(0.34,0.1,0.06),mats.glass,0,1.35,-0.12);
+  add(new THREE.SphereGeometry(0.21,14,10),std({color:lin(helmetCol()),metalness:0.2,roughness:0.3}),0,1.33,-0.32).userData.hm=1;
+  add(new THREE.BoxGeometry(0.34,0.1,0.06),mats.glass,0,1.35,-0.12).userData.hm=1;
   add(new THREE.CylinderGeometry(0.17,0.17,0.04,16),mats.dark,0,1.08,0.22).rotation.x=1.1; // volante
   // motor atrás a la vista, con escape y filtro
   add(new THREE.BoxGeometry(0.8,0.42,0.6),std({color:lin(0x5b616c),metalness:0.5,roughness:0.4}),0,0.82,-1.2);
@@ -2208,7 +2208,11 @@ function srvMap(c,mm){const me=SRV.user.id,mine=mm.find(x=>x.user_id===me),oth=m
   admins:mm.filter(q=>q.is_admin||q.admin).map(q=>mine&&q===mine?ME:q.alias),m:oth.map(q=>[q.alias,q.col1,1,0]),
   nums:O(q=>q.num),cols:O(q=>[q.col1,q.col2]),uids:O(q=>q.user_id),jd:O(q=>q.joined_day)};
  if(c.type==='rapido'){x.races=c.races;x.circ=c.circ}return x}
-async function srvSync(){if(!srvOn())return false;if(srvBusy)return srvBusy;
+// cambio de cuenta en el mismo navegador: se borran los tiempos, intentos y competiciones guardados de la anterior
+function srvOwner(){const id=SRV.user.id,k='rebufo.cuentaId';if(store.get(k)===id)return;const P=['rebufo.v4.dia.','rebufo.v4.c.','rebufo.v4.cmod.','rebufo.v4.podio.','rebufo.v4.chat.','rebufo.srv.comps','rebufo.v4.comps','rebufo.v4.donde'],del=[];
+ try{for(let i=0;i<localStorage.length;i++){const q=localStorage.key(i);if(q&&P.some(p=>q.startsWith(p)))del.push(q)}del.forEach(q=>localStorage.removeItem(q))}catch(e){}
+ for(const q in BC)delete BC[q];try{for(const q in SC)delete SC[q]}catch(e){}store.set(k,id)}
+async function srvSync(){if(!srvOn())return false;if(srvBusy)return srvBusy;srvOwner();
  srvBusy=(async()=>{try{const r1=await SRV.sb.from('competitions').select('*').order('created_at');if(r1.error)throw r1.error;
   const ids=r1.data.map(c=>c.id);let M=[];
   if(ids.length){const r2=await SRV.sb.from('members').select('*').in('comp_id',ids);if(r2.error)throw r2.error;M=r2.data}
@@ -2402,7 +2406,7 @@ setInterval(()=>{if(document.hidden||!srvOn()||!$('cmsgs')||cur!=='comp')return;
 
 // CUENTA DE DESARROLLADOR: solo ella ve las herramientas de pruebas (lo marca profiles.is_dev en Supabase)
 const DEVK='rebufo.dev';
-{const st=document.createElement('style');st.textContent='body:not(.dev) .devx{display:none!important}#bestWho{display:block;max-width:8.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud #spd{flex:none;padding-right:4px}#hud{box-sizing:border-box}.ttl,.today .nm b,.box b.big,.sheet h2,#dlg h2,.btrk b,.jtop b,.empty b{padding-right:.18em}';document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent='body:not(.dev) .devx{display:none!important}#bestWho{display:block;max-width:8.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud #spd{flex:none;min-width:0!important;padding-right:2px}#hud{box-sizing:border-box;width:auto!important;min-width:min(430px,calc(100vw - 2*(min(19vh,92px) + 70px)));padding-right:14px!important}#hud #bestRow{flex:none}.ttl,.today .nm b,.box b.big,.sheet h2,#dlg h2,.btrk b,.jtop b,.empty b{padding-right:.18em}';document.head.appendChild(st)}
 // los FPS: el desarrollador los ve de serie; los demás, solo si los encienden en Ajustes → Pantalla
 function setDev(v){document.body.classList.toggle('dev',!!v);store.set(DEVK,v?'1':'0');
  if(!v&&store.get('rebufo.fpsElegido')!=='1'){setFps(false);const b=document.getElementById('s_fps');if(b)b.checked=false}}
@@ -2582,7 +2586,7 @@ const SIL=['M2 46 L2 38 L24 38 L26 42 L50 36 L62 32 L70 26 L80 25 L86 32 L98 33 
 
 // ----- modos y navegación -----
 let cur='inicio',arg=null,sub={};
-function setMode(m){RUN.mode=m;document.body.dataset.m=m;if(pilot)pilot.visible=m==='garage';
+function setMode(m){RUN.mode=m;if(m!=='garage'&&car)car.traverse(o=>{if(o.userData.hm)o.visible=true});document.body.dataset.m=m;if(pilot)pilot.visible=m==='garage';
  ui.hidden=!(m==='menu'||m==='garage'||m==='result');elPause.hidden=m!=='pause';if(m!=='count'&&m!=='race')elCd.hidden=true}
 function parkPanel(){if(panel.parentNode!==document.body){document.body.appendChild(panel)}panel.hidden=true;panel.className=''}
 const G3=n=>n==='perfil'||n==='editor'||n==='garaje';
@@ -2764,7 +2768,7 @@ result(){const R=RUN.res||{},x=R.ctx,c=x.comp,ok=R.lap!=null,L=leftX(x),fast=c&&
  else main='<button class="cta" style="margin-top:auto;min-height:58px" disabled>SIN INTENTOS<small>vuelve mañana</small></button>';
  return'<div class="col" style="flex:1;align-items:center;justify-content:center;text-align:center">'+badge+
  '<p class="k" style="margin-top:14px">'+where+' · '+esc(TRACK.name)+' · intento '+R.att+' de '+x.att+'</p><p class="big" id="resT">'+(ok?fmt(R.lap):'—')+'</p>'+
- '<p style="margin:4px 0 0;font:700 18px Saira,sans-serif;color:'+(ok&&R.prev!=null&&R.lap>=R.prev?'#ff6b6b':'#9fd2ee')+'">'+sub2+'</p>'+(ok?sectorsHTML(R):'')+'</div>'+
+ '<p style="margin:4px 0 0;font:700 18px Saira,sans-serif;color:'+(ok&&R.prev!=null&&R.lap>=R.prev?'#ff6b6b':'#9fd2ee')+'">'+sub2+'</p>'+'</div>'+
  '<div class="col" style="width:360px;flex:none"><p class="k">'+title+'</p><div class="rows" style="flex:none;max-height:none">'+rows+'</div>'+
  '<span class="demo" style="position:static;align-self:flex-start">DEMO · rivales de ejemplo</span>'+main+
  '<button class="b2" data-a="'+(c?'comp':'go')+'" data-v="'+(c?esc(c.id):'inicio')+'">'+(c?'Volver a '+esc(c.name):'Volver a competiciones')+'</button></div>'}
@@ -3113,7 +3117,7 @@ let gA=0;
 function gOffset(){const w=scr.querySelector('.gwin');if(!w||RUN.mode!=='garage')return;const r=w.getBoundingClientRect(),W=innerWidth,H=innerHeight;
  cam.setViewOffset(W,H,W/2-(r.left+r.width/2),H/2-(r.top+r.height*0.6),W,H)}
 addEventListener('resize',()=>setTimeout(gOffset,60));
-function garageView(dt){gA+=dt*0.3;const a=st.h+0.8+gA,r=10.5;
+function garageView(dt){if(car)car.traverse(o=>{if(o.userData.hm)o.visible=false});gA+=dt*0.3;const a=st.h+0.8+gA,r=10.5;
  if(gHop>0)gHop=Math.max(0,gHop-dt);const hp=gHop>0?1-gHop/0.7:0;
  car.position.set(st.x,0.03+Math.abs(Math.sin(hp*Math.PI*2))*0.35*(1-hp),st.z);car.rotation.set(0,st.h,0);
  if(!pilot)buildPilot(sub.pd);pilotView(performance.now()/1000);
