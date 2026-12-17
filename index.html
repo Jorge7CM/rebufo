@@ -2245,6 +2245,9 @@ const goComp=(id,alias)=>{const c=COMPS().find(x=>x.id===id);if(!c){show('inicio
  openFlow(c);if(alias){sub.alias=true;aliasInit(c)}show('comp',id)};
 // acciones con servidor; devuelve true si la ha atendido
 function srvAct(a,v,b){if(!srvOn())return false;
+ if(a==='gday'){glDay(+v);return true}
+ if(a==='gjump'){const l=document.querySelector('.glist'),m=l&&(v==='me'?l.querySelector('.me'):l.querySelector('.rw'));if(m)l.scrollTo({top:v==='me'?m.offsetTop-l.offsetTop-l.clientHeight/2+m.offsetHeight/2:0,behavior:'smooth'});return true}
+ if(a==='gpick'){sub.gpu=v===SRV.user.id?null:v;glPaintSel();glApply();return true}
  const busy=()=>{if(b){b.disabled=true;b.dataset.t=b.textContent;b.textContent='…'}},free=()=>{if(b&&b.isConnected){b.disabled=false;b.textContent=b.dataset.t||b.textContent}};
  if(a==='go'&&v==='inicio'){srvRefresh();return false}
  if(a==='create'){const nm=($('ncName').value||'').trim();if(!nm){toast('Ponle un nombre');$('ncName').focus();return true}
@@ -2425,6 +2428,53 @@ function srvHud(){try{if(!srvOn()||!RUN.ctx)return false}catch(e){return false}c
  let sp=$('bestWho');if(!sp&&lb&&lb.nodeType===3){sp=document.createElement('span');sp.id='bestWho';lb.replaceWith(sp)}
  if(sp){sp.textContent=who?'Mejor · '+who:'Mejor';sp.style.fontSize='';for(let f=12;f>8&&sp.scrollWidth>sp.clientWidth+1;f--)sp.style.fontSize=f-1+'px'}e.textContent=fmt(top?tp.t:me);return true}
 
+// ===== Global (17-dic): piloto y coche a la izquierda (un tercio), clasificación del día a la derecha =====
+// Al entrar: hoy y centrada en tu puesto. ◀ ▶ (o deslizar) cambian de día. Tocar a alguien enseña su piloto y su coche.
+const GLK={};let glCur=null,glSk0=null;
+function glLooks(ids){const need=ids.filter(id=>!(id in GLK));if(!need.length)return;need.forEach(id=>GLK[id]=null);
+ SRV.sb.from('profiles').select('id,look').in('id',need).then(({data})=>{(data||[]).forEach(r=>GLK[r.id]=r.look||null);if(cur==='global')glApply()},()=>{})}
+const glLk=o=>{const p=Object.assign({col:'#d7172f',hc:'#f4f4f4',hd:1,vc:0,num:7},o||{});if(!p.col2||p.col2===p.col)p.col2=col2Def(p.col);return p};
+function glList(d){const uid=SRV.user.id,L=srvRows('g',d).filter(r=>r.best_ms!=null).map(r=>({id:r.user_id,n:r.name,t:r.best_ms/1000,me:r.user_id===uid}));
+ const mb=myBest(d);if(mb!=null&&!L.some(x=>x.me))L.push({id:uid,n:me(),t:mb,me:true});return L.sort(byT)}
+function glDay(k){const d=Math.max(TODAY-59,Math.min(TODAY,(sub.gday!=null?sub.gday:TODAY)+k));if(d===(sub.gday!=null?sub.gday:TODAY))return;sub.gday=d;sub.gpu=null;sub.gjump=1;rerender()}
+function glApply(){if(cur!=='global'||RUN.mode!=='garage')return;const d=sub.gday!=null?sub.gday:TODAY,L=glList(d),o=sub.gpu&&L.find(x=>x.id===sub.gpu);
+ const p=o?glLk(GLK[o.id]):profD(),sk=CATS[catOf(circuitOfDay(d))].car,key=JSON.stringify([p.col,p.col2,p.num,p.hc,p.hd,p.vc,sk]);
+ const w=document.querySelector('.gwin .k');if(w)w.textContent=o?o.n:'Tu piloto';
+ if(key===glCur)return;if(glSk0==null)glSk0=skinIdx;glCur=key;LOOK.col=p.col;LOOK.num=p.num;LOOK.col2=p.col2;setSkin(sk);buildPilot(p)}
+function glPaintSel(){const sel=sub.gpu||SRV.user.id;for(const b of document.querySelectorAll('.glist .rw'))b.classList.toggle('sel',b.dataset.v===sel)}
+// al salir de la Global vuelve tu piloto y tu coche
+function glLeave(name){if(name==='global'&&cur!=='global'){sub.gday=null;sub.gpu=null;sub.gjump=1}
+ if(name!=='global'&&glCur){glCur=null;buildPilot();if(glSk0!=null&&glSk0!==skinIdx){const s=glSk0;glSk0=null;setSkin(s)}glSk0=null;const q=profD();setLook(q.col,q.num,q.col2)}}
+function srvGlobal(){const d=sub.gday!=null?sub.gday:TODAY,ci=circuitOfDay(d),L=glList(d),uid=SRV.user.id,sel=sub.gpu||uid;glLooks(L.filter(x=>!x.me).map(x=>x.id));
+ const r=L.findIndex(x=>x.me)+1,n=L.length,best=L.length?L[0].t:null;
+ const old=document.querySelector('.glist'),keep=old&&!sub.gjump?old.scrollTop:null;
+ setTimeout(()=>{const l=document.querySelector('.glist');if(l){const m=l.querySelector('.me');if(keep!=null)l.scrollTop=keep;else if(m)l.scrollTop=m.offsetTop-l.offsetTop-l.clientHeight/2+m.offsetHeight/2;const e=BC['g|'+d];if(m||(e&&e.at))sub.gjump=0}glApply()},0);
+ const row=(e,i)=>'<button class="rw'+(e.me?' me':'')+(e.id===sel?' sel':'')+'" data-a="gpick" data-v="'+esc(e.id)+'"><span class="p'+(i<3?' g'+(i+1):'')+'">'+(i+1)+'</span><span class="n">'+esc(e.me?e.n+' (tú)':e.n)+'</span>'+
+  '<span class="gap">'+(i?'+'+(e.t-best).toFixed(3).replace('.',','):'')+'</span><span class="t">'+fmt(e.t)+'</span></button>';
+ const day=d===TODAY?'Hoy':d===TODAY-1?'Ayer':fday(d);
+ return'<section class="gwin gl3"><p class="k">Tu piloto</p></section>'+
+ '<div class="col gside glob"><div class="ghd"><button class="garr" data-a="gday" data-v="-1" aria-label="Día anterior"'+(d<=TODAY-59?' disabled':'')+'>◀</button>'+
+ '<div class="gtt"><p class="k y">Global · '+day+' · '+CATS[catOf(ci)].name+'</p><b>'+esc(CIRCUITS[ci].name)+'</b></div>'+
+ '<button class="garr" data-a="gday" data-v="1" aria-label="Día siguiente"'+(d>=TODAY?' disabled':'')+'>▶</button></div>'+
+ '<div class="gbar"><button class="gj" data-a="gjump" data-v="top">▲ Primeros</button><p class="note gme">'+(r?'Tu puesto: <b>#'+r+'</b> de '+n+' · Top '+Math.max(1,Math.ceil(r/n*100))+' %':(d===TODAY?'Aún no tienes vuelta hoy':'No corriste este día')+(n?' · '+n+' jugador'+(n===1?'':'es'):''))+'</p><button class="gj" data-a="gjump" data-v="me"'+(r?'':' disabled')+'>Mi puesto ●</button></div>'+
+ '<div class="glist rows">'+(n?L.map(row).join(''):'<p class="note" style="text-align:center;margin-top:20px">Nadie marcó tiempo este día.</p>')+'</div></div>'}
+// deslizar a los lados en la lista cambia de día
+{let x0=null,y0=0;document.addEventListener('touchstart',e=>{const t=e.touches[0];x0=cur==='global'&&e.target.closest&&e.target.closest('.glob')?t.clientX:null;y0=t.clientY},{passive:true});
+ document.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dy)<45)glDay(dx>0?-1:1)},{passive:true})}
+{const st=document.createElement('style');st.textContent=`
+.gwin.gl3{flex:1}
+#scr .glob{flex:2;display:flex;flex-direction:column;gap:6px;overflow:hidden;padding-right:0}
+.glob .ghd{display:flex;align-items:center;gap:8px;flex:none}
+.glob .gtt{flex:1;min-width:0;text-align:center}.glob .gtt b{display:block;font:italic 800 22px/1.1 "Saira Condensed",sans-serif;padding-right:.18em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.glob .garr{width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#22252d;color:#ffcf3f;font-size:18px}
+.glob .garr:disabled{opacity:.25}
+.glob .gbar{display:flex;align-items:center;gap:8px;flex:none}.glob .gme{flex:1;min-width:0;text-align:center;margin:0}.glob .gj{flex:none;height:30px;padding:0 12px;border:0;border-radius:10px;background:#22252d;color:#ffcf3f;font:700 12px Saira,sans-serif}.glob .gj:disabled{opacity:.3}.glob .gme b{color:#ffcf3f}
+.glob .glist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:2px 4px 2px 0}
+.glob .rw{min-height:34px;width:100%}
+.glob .rw .p{width:34px;flex:none}
+.glob .rw .gap{width:64px;flex:none;text-align:right;font:600 12px Saira,sans-serif;color:#a3a8b3;font-variant-numeric:tabular-nums}
+.glob .rw .t{width:84px;flex:none;text-align:right}`;document.head.appendChild(st)}
+
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
 // tiempos salen de una fórmula fija por día. Lo tuyo sí es real: tus intentos y tiempos se
@@ -2589,10 +2639,10 @@ let cur='inicio',arg=null,sub={};
 function setMode(m){RUN.mode=m;if(m!=='garage'&&car)car.traverse(o=>{if(o.userData.hm)o.visible=true});document.body.dataset.m=m;if(pilot)pilot.visible=m==='garage';
  ui.hidden=!(m==='menu'||m==='garage'||m==='result');elPause.hidden=m!=='pause';if(m!=='count'&&m!=='race')elCd.hidden=true}
 function parkPanel(){if(panel.parentNode!==document.body){document.body.appendChild(panel)}panel.hidden=true;panel.className=''}
-const G3=n=>n==='perfil'||n==='editor'||n==='garaje';
-function show(name,a,dir){parkPanel();if(name==='garaje')name='perfil';const moved=name!==cur||a!==arg;cur=name;arg=a;
+const G3=n=>n==='perfil'||n==='editor'||n==='garaje'||(n==='global'&&srvOn());
+function show(name,a,dir){parkPanel();if(name==='garaje')name='perfil';if(typeof glLeave==='function'&&srvOn())glLeave(name);const moved=name!==cur||a!==arg;cur=name;arg=a;
  if(RUN.mode==='garage'&&!G3(name)){cam.clearViewOffset();cam.updateProjectionMatrix()}
- if(G3(name)&&!sub.pd)setLook(profD().col,profD().num,profD().col2);
+ if(G3(name)&&!sub.pd&&name!=='global')setLook(profD().col,profD().num,profD().col2);
  if(['inicio','comp','global','perfil'].includes(name))store.set(WHEREK,JSON.stringify({n:name,a:a||null}));
  ui.className=name==='result'||name==='bienvenida'?'full':name==='editor'&&a?'full clear':G3(name)?'clear':'';
  setMode(G3(name)?'garage':name==='result'?'result':'menu');
@@ -2686,7 +2736,7 @@ nueva(){const ty=sub.ty||'temporada',how=sub.how||'puntos',races=sub.races||5,tr
  '<button class="lnk" style="margin-top:auto" data-a="unirse">¿Te han pasado un código? Únete aquí</button>'+
  '<p class="note">Sin servidor todavía: lo que crees se guarda en este móvil, con rivales de ejemplo.</p></div>'},
 
-global(){const list=lastDays(),mine=myAll(),sel=sub.gsel!=null?sub.gsel:circuitOfDay(VIEW.day),gt=sub.gtab||0;
+global(){if(srvOn())return srvGlobal();const list=lastDays(),mine=myAll(),sel=sub.gsel!=null?sub.gsel:circuitOfDay(VIEW.day),gt=sub.gtab||0;
  const played=Object.keys(mine).length;
  const rows=list.map(({ci,d})=>{const t=myBest(d),G=gDay(d),r=gRank(G,t);
   return'<button class="rw'+(d===VIEW.day?' me':'')+(ci===sel?' sel':'')+'" data-a="gsel" data-v="'+ci+'"><span class="n">'+esc(CIRCUITS[ci].name)+'<small>'+dayShort(d)+'</small></span>'+
