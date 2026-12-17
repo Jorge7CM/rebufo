@@ -2307,6 +2307,8 @@ function srvFlush(){bqT=0;const L=Object.entries(BQ);for(const k in BQ)delete BQ
   Promise.all(parts.map(([f,t])=>rpc('board',{p_scope:scope,p_from:f,p_to:t}))).then(R=>{const rows=[].concat(...R),now=Date.now(),me=SRV.user.id;
     for(let k=a;k<=b;k++)BC[scope+'|'+k]={rows:[],at:now};
     for(const r of rows){BC[scope+'|'+r.k].rows.push(r);if(r.user_id===me)srvMine(scope,r)}
+    // en carrera: si la clasificación llega tarde (p. ej. primer intento del día), se actualiza «Mejor» de arriba
+    if(RUN.ctx&&RUN.kind==='oficial'&&['count','race','pause','resume'].includes(RUN.mode)){RUN.top=srvTop(RUN.ctx);hudBest()}
     if(RUN.mode==='menu'||RUN.mode==='garage'){if(!sub.alias&&!document.querySelector('#dlg'))rerender()}})
    .catch(()=>{for(let k=a;k<=b;k++){const e=BC[scope+'|'+k];if(e){e.q=0;e.at=Date.now()-20e3}}})}}
 // lo que dice el servidor de ti manda: intentos gastados y mejor vuelta
