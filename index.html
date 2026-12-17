@@ -1976,7 +1976,7 @@ function tick(raw){
  const pg=T.started?T.next:0;if(pg!==lastPg){lastPg=pg;elBar.style.width=pg/K*100+'%'}
  mapDot();skidFlush();renderer.render(scene,cam);
  // 5.17: también el tiempo que tarda el juego en calcular cada imagen (si es poco y los FPS no suben, el que no llega es la gráfica)
- if(fpsOn&&raw<1){fpsN++;fpsT+=raw;fpsC+=performance.now()-c0;if(fpsT>=0.5){setTxt(elFps,Math.round(fpsN/fpsT)+' FPS · nitidez '+Math.round(PR/PR0*100)+' % · cálculo '+(fpsC/fpsN).toFixed(1).replace('.',',')+' ms');fpsN=fpsT=fpsC=0}}}
+ if(fpsOn&&raw<1){fpsN++;fpsT+=raw;fpsC+=performance.now()-c0;if(fpsT>=0.5){setTxt(elFps,Math.round(fpsN/fpsT)+' FPS'+(document.body.classList.contains('dev')?'\nnitidez '+Math.round(PR/PR0*100)+' %\ncálculo '+(fpsC/fpsN).toFixed(1).replace('.',',')+' ms':''));fpsN=fpsT=fpsC=0}}}
 function frame(now){tick((now-last)/1000);last=now;requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
@@ -2476,6 +2476,15 @@ function srvGlobal(){const d=sub.gday!=null?sub.gday:TODAY,ci=circuitOfDay(d),L=
 .glob .rw .p{width:34px;flex:none}
 .glob .rw .gap{width:64px;flex:none;text-align:right;font:600 12px Saira,sans-serif;color:#a3a8b3;font-variant-numeric:tabular-nums}
 .glob .rw .t{width:84px;flex:none;text-align:right}`;document.head.appendChild(st)}
+
+// FPS fuera de la barra de arriba (17-dic): debajo del botón de pausa, en varias líneas.
+// Usuario normal: solo los FPS. Desarrollador: también nitidez y cálculo.
+{const f=document.getElementById('fps');if(f)document.body.appendChild(f);
+ const st=document.createElement('style');st.textContent=`
+#fps{position:fixed;z-index:6;left:max(12px,env(safe-area-inset-left));top:calc(max(6px,env(safe-area-inset-top)) + clamp(36px,12vh,46px) + 6px);margin:0;padding:3px 7px;border-radius:8px;background:rgba(14,16,22,.5);
+ font:600 11px/1.3 Saira,sans-serif;color:#9fd2ee;white-space:pre-line;text-align:left;pointer-events:none;max-width:120px}
+body.zurdo #fps{left:auto;right:max(12px,env(safe-area-inset-right));text-align:right}
+body:not([data-m=race]):not([data-m=count]):not([data-m=resume]):not([data-m=pause]) #fps{display:none!important}`;document.head.appendChild(st)}
 
 // ===== MENÚS Y PANTALLAS (v4) =====
 // Todo lo de las competiciones y rankings es DE EJEMPLO (aún no hay servidor): los rivales y sus
