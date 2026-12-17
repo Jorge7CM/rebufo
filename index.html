@@ -2320,7 +2320,23 @@ const srvGDay=d=>srvGlob([d],circuitOfDay(d));
 function srvGAll(ci){const D=[];for(let d=TODAY;d>TODAY-60;d--)if(circuitOfDay(d)===ci)D.push(d);return srvGlob(D,ci)}
 // al ponerse en verde: el intento se apunta en el servidor; al cruzar la meta, el tiempo
 function srvStart(x){const s=slotOf(x);if(!s){RUN.ap=null;return}
- RUN.ap=rpc('start_attempt',{p_scope:s.scope,p_k:s.k,p_ci:x.ci}).then(id=>({id,s})).catch(e=>{toast('Este intento no cuenta: '+srvMsg(e),4000);return null})}
+ RUN.ap=rpc('start_attempt',{p_scope:s.scope,p_k:s.k,p_ci:x.ci}).then(id=>({id,s})).catch(e=>{
+  // el servidor no lo acepta (sin intentos o sin conexión): no se corre un intento que no cuenta; se vuelve al menú
+  if(RUN.ctx===x&&RUN.kind==='oficial'&&RUN.counted&&!RUN.fin){const D=cD(x);D.u=Math.max(0,D.u-1);sSave(x.key,D);RUN.counted=false;RUN.ap=null;exitRun()}
+  toast('Este intento no cuenta: '+srvMsg(e),4000);srvSyncSlot(x);return null})}
+// antes de la cuenta atrás de un intento se pregunta al servidor cuántos llevas (manda el servidor)
+function srvSyncSlot(x){const s=slotOf(x);if(!s)return Promise.resolve(null);
+ return rpc('my_slot',{p_scope:s.scope,p_k:s.k}).then(r=>{const o=r&&r[0];if(!o)return null;const D=cD(x);D.u=o.used;
+   const b=o.best_ms!=null?o.best_ms/1000:null;if(b!=null&&(D.b==null||b<D.b-0.0005))D.b=b;sSave(x.key,D);const e=BC[s.scope+'|'+s.k];if(e)e.at=0;return o})}
+function srvPre(x){if(RUN.pre)return;RUN.pre=1;
+ srvSyncSlot(x).then(o=>{RUN.pre=0;if(!o){startRun('oficial',x,1);return}
+   if(o.used>=x.att){toast('No te quedan intentos',3000);rerender();return}startRun('oficial',x,1)})
+  .catch(e=>{RUN.pre=0;toast('Sin conexión no se puede hacer un intento: '+srvMsg(e),4000)})}
+// salir a mitad de un intento: se cierra en el servidor sin tiempo (el intento ya está gastado)
+function srvAbandon(){const p=RUN.ap;RUN.ap=null;if(p)p.then(a=>{if(a)return rpc('finish_attempt',{p_id:a.id,p_time_ms:null})}).catch(()=>{})}
+// desarrollador: «Devolver intentos y entreno» también borra en el servidor tus intentos de hoy
+document.addEventListener('click',e=>{if(!e.target||e.target.id!=='attBack'||!srvOn())return;
+ rpc('dev_reset_today',{}).then(()=>{for(const k in BC)BC[k].at=0;toast('Intentos de hoy borrados también en el servidor',3000)}).catch(er=>toast(srvMsg(er),3500))},true);
 function srvFinish(lap,spl){const p=RUN.ap;RUN.ap=null;if(!p)return;const gh=lap!=null&&REC.length>=15?REC.join(','):null;
  p.then(a=>{if(!a)return;return rpc('finish_attempt',{p_id:a.id,p_time_ms:lap==null?null:Math.round(lap*1000),p_splits:spl&&spl.length?spl.map(v=>Math.round(v*1000)):null,p_ghost:gh})
    .then(()=>{const e=BC[a.s.scope+'|'+a.s.k];if(e)e.at=0;srvNeed(a.s.scope,a.s.k)})})
@@ -3107,7 +3123,7 @@ function garageView(dt){gA+=dt*0.3;const a=st.h+0.8+gA,r=10.5;
  sunFollow(st.x,st.z);sky.position.copy(cam.position)}
 
 // ----- carrera: cuenta atrás, intento, resultado -----
-function startRun(kind,x){x=x||ctxG();{const L=myLook(x.comp);setLook(L.col,L.num,L.col2)}RUN.tw=0;
+function startRun(kind,x,ok){x=x||ctxG();if(kind==='oficial'&&!ok&&srvOn()&&slotOf(x)){srvPre(x);return}{const L=myLook(x.comp);setLook(L.col,L.num,L.col2)}RUN.tw=0;
  if(kind==='oficial'&&leftX(x)<=0){toast('No te quedan intentos');return}
  if(kind==='entreno'&&trainX(x)<=0){toast('No queda entreno');return}
  RUN.ctx=x;const D=cD(x);
@@ -3151,7 +3167,7 @@ function resultFx(){const R=RUN.res,e=$('resT');if(!R||R.lap==null||!e)return;
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const t0=performance.now(),D=750,step=now=>{const k=Math.min(1,(now-t0)/D),v=R.lap*(1-Math.pow(1-k,3));if(!e.isConnected)return;e.textContent=fmt(v);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step);
  if(R.prev==null||R.lap<R.prev)setTimeout(()=>confetti(80),650)}
-function exitRun(){const lost=RUN.kind==='oficial'&&RUN.counted&&!RUN.fin,x=RUN.ctx,n=RUN.att;
+function exitRun(){const lost=RUN.kind==='oficial'&&RUN.counted&&!RUN.fin,x=RUN.ctx,n=RUN.att;if(lost&&srvOn())srvAbandon();
  trainSave();RUN.kind=null;RUN.fin=false;$('banner').classList.remove('on');toStart();backTo();
  if(lost)toast('Intento '+n+' de '+x.att+' perdido',3200)}
 
